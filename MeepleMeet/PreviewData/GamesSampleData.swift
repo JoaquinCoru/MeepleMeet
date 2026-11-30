@@ -1,7 +1,13 @@
+//
+//  GamesSampleData.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 31/10/2026.
+//
+
 import Foundation
 import Mastery26
 import SwiftUI
-import Mastery26
 
 @APIActor
 private struct PreviewLibraryRepository: LibraryRepository {

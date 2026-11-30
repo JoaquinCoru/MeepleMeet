@@ -1,3 +1,10 @@
+//
+//  AuthModels.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 19/11/2026.
+//
+
 import Foundation
 
 struct LoginResponse: Decodable, Sendable {

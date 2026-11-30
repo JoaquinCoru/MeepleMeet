@@ -1,3 +1,10 @@
+//
+//  SecurityData.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 26/11/2026.
+//
+
 import Foundation
 import Mastery26
 

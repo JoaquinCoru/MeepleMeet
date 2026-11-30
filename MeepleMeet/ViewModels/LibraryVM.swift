@@ -1,3 +1,10 @@
+//
+//  LibraryVM.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 26/11/2026.
+//
+
 import Foundation
 import Mastery26
 import Observation
@@ -43,23 +50,28 @@ final class LibraryVM {
     private let repository: any LibraryRepository
     private var locallyAddedGameIDs: Set<UUID> = []
 
-    var isConfirmingRemoval: Bool {
+    var isShowingActionAlert: Bool {
         get {
-            if case .confirmingRemoval = actionState { return true }
-            return false
+            switch actionState {
+            case .confirmingRemoval, .failed: return true
+            case .idle, .adding, .removing: return false
+            }
         }
         set {
-            if !newValue { cancelRemovalConfirmation() }
+            guard !newValue else { return }
+            switch actionState {
+            case .confirmingRemoval: cancelRemovalConfirmation()
+            case .failed: dismissActionError()
+            case .idle, .adding, .removing: break
+            }
         }
     }
 
-    var isShowingActionError: Bool {
-        get {
-            if case .failed = actionState { return true }
-            return false
-        }
-        set {
-            if !newValue { dismissActionError() }
+    var actionAlertTitle: String {
+        switch actionState {
+        case .confirmingRemoval: "¿Quitar juego de tu ludoteca?"
+        case .failed: "No se pudo actualizar tu ludoteca"
+        case .idle, .adding, .removing: "Mi ludoteca"
         }
     }
 

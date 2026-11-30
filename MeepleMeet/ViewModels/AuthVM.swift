@@ -1,3 +1,10 @@
+//
+//  AuthVM.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 19/11/2026.
+//
+
 import Foundation
 import Mastery26
 import Observation

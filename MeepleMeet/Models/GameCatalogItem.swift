@@ -1,3 +1,10 @@
+//
+//  GameCatalogItem.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 31/10/2026.
+//
+
 import Foundation
 
 /// Decodable representation of a game returned by `GET /api/v1/games`.

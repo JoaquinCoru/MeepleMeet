@@ -1,3 +1,10 @@
+//
+//  SessionRestoreView.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 26/11/2026.
+//
+
 import SwiftUI
 
 struct SessionRestoreView: View {

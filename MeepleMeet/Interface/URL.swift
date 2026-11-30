@@ -1,3 +1,10 @@
+//
+//  URL.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 07/11/2026.
+//
+
 import Foundation
 
 private let dev = URL(string: "http://localhost:8080/api/v1")!
