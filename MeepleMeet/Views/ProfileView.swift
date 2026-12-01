@@ -8,7 +8,14 @@
 import SwiftUI
 
 struct ProfileView: View {
+    var onOpenLibrary: () -> Void = {}
+    var onExploreGames: () -> Void = {}
+    var onOpenMeetups: () -> Void = {}
+
     @Environment(AuthVM.self) private var authViewModel
+    @Environment(LibraryVM.self) private var libraryViewModel
+    @Environment(GamesVM.self) private var gamesViewModel
+    @State private var isShowingLogoutConfirmation = false
 
     var body: some View {
         Group {
@@ -27,17 +34,110 @@ struct ProfileView: View {
         }
         .navigationTitle("Perfil")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if case .authenticated = authViewModel.state {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingLogoutConfirmation = true
+                    } label: {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                            .foregroundStyle(.red)
+                    }
+                    .accessibilityLabel("Cerrar sesión")
+                }
+            }
+        }
+        .alert("¿Cerrar sesión?", isPresented: $isShowingLogoutConfirmation) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Cerrar sesión", role: .destructive) {
+                Task { await authViewModel.invalidateSession() }
+            }
+        } message: {
+            Text("Tendrás que iniciar sesión de nuevo para acceder a tu perfil y ludoteca.")
+        }
     }
 
     private func loggedInProfile(user: AuthenticatedUser) -> some View {
-        ContentUnavailableView("¡Hola, \(user.name)!", systemImage: "person.crop.circle", description: Text(user.email))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                PlayerProfileCard(user: user)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    ProfileSectionHeading(title: "Tu mundo de juegos", subtitle: "Todo lo que tienes en marcha")
+                    HStack(spacing: 12) {
+                        ProfileStatCard(
+                            title: "En tu ludoteca",
+                            value: libraryGameCount.map(String.init),
+                            symbol: "books.vertical.fill",
+                            tint: .profileForest
+                        ) {
+                            onOpenLibrary()
+                        }
+                        ProfileStatCard(
+                            title: "Por descubrir",
+                            value: undiscoveredGameCount.map(String.init),
+                            symbol: "sparkles",
+                            tint: .profileAmber
+                        ) {
+                            onExploreGames()
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    ProfileSectionHeading(title: "Accesos rápidos")
+                    VStack(spacing: 10) {
+                        ProfileQuickAccessRow(
+                            title: "Mi ludoteca",
+                            subtitle: "Consulta y organiza tus juegos",
+                            symbol: "books.vertical.fill",
+                            tint: .profileForest,
+                            action: onOpenLibrary
+                        )
+                        ProfileQuickAccessRow(
+                            title: "Explorar juegos",
+                            subtitle: "Encuentra tu próxima partida",
+                            symbol: "die.face.5.fill",
+                            tint: .profileAmber,
+                            action: onExploreGames
+                        )
+                        ProfileQuickAccessRow(
+                            title: "Buscar quedadas",
+                            subtitle: "Encuentra gente con quien jugar",
+                            symbol: "person.3.fill",
+                            tint: .profileIndigo,
+                            action: onOpenMeetups
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .task {
+            async let loadLibrary: Void = libraryViewModel.loadLibraryGames()
+            async let loadGames: Void = gamesViewModel.loadGames()
+            _ = await (loadLibrary, loadGames)
+        }
+    }
+
+    private var libraryGameCount: Int? {
+        guard case .loaded(let games) = libraryViewModel.state else { return nil }
+        return games.count
+    }
+
+    private var undiscoveredGameCount: Int? {
+        guard case .loaded(let libraryGames) = libraryViewModel.state,
+              case .loaded(let catalogGames) = gamesViewModel.state else { return nil }
+        let ownedIDs = Set(libraryGames.map(\.id))
+        return catalogGames.filter { !ownedIDs.contains($0.id) }.count
     }
 }
 
-#Preview("Sin sesión") {
+#Preview("Perfil", traits: .gamesSampleData) {
     NavigationStack {
         ProfileView()
-            .environment(AuthVM(state: .notAuthenticated))
     }
 }
-

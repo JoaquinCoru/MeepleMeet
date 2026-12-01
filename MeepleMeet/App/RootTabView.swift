@@ -50,7 +50,13 @@ struct RootTabView: View {
             .tag(AppTab.ludoteca)
 
             NavigationStack {
-                ProfileView()
+                ProfileView(onOpenLibrary: {
+                    selectedTab = .ludoteca
+                }, onExploreGames: {
+                    selectedTab = .juegos
+                }, onOpenMeetups: {
+                    selectedTab = .quedadas
+                })
             }
             .tabItem { Label(AppTab.perfil.title, systemImage: AppTab.perfil.symbol) }
             .tag(AppTab.perfil)
