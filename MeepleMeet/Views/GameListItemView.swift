@@ -29,7 +29,7 @@ struct GameListItemView: View {
             if let onDelete {
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(.trash)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
@@ -38,8 +38,8 @@ struct GameListItemView: View {
                 .accessibilityLabel("Eliminar \(game.title) de mi ludoteca")
             } else if let trailingSymbol {
                 Image(systemName: trailingSymbol)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.secondary.opacity(0.8))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
         }
@@ -60,29 +60,29 @@ struct GameListItemView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(game.title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(Color.primary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if let details = game.detailsLabel {
                     Text(details)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let duration = game.durationLabel {
                     Text(duration)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let ownerCount = game.ownerCount {
                     Text("\(ownerCount) \(ownerCount == 1 ? "usuario lo tiene" : "usuarios lo tienen")")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.green)
-                        .lineLimit(1)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -114,7 +114,7 @@ struct GameListItemView: View {
             .fill(.sand)
             .overlay {
                 Text(game.placeholderEmoji ?? "🎲")
-                    .font(.system(size: 29))
+                    .font(.title)
             }
             .frame(width: 70, height: 70)
     }

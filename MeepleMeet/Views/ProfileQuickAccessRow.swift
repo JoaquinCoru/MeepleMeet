@@ -18,7 +18,7 @@ struct ProfileQuickAccessRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(tint)
                     .frame(width: 54, height: 54)
                     .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 18, style: .continuous))

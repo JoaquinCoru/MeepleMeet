@@ -64,14 +64,14 @@ struct LoginView: View {
                     .fill(Color.sand)
                     .frame(width: 76, height: 76)
                 Image(systemName: "dice.fill")
-                    .font(.system(size: 34, weight: .semibold))
+                    .font(.largeTitle.weight(.semibold))
                     .foregroundStyle(.accent)
                     .rotationEffect(.degrees(-8))
             }
 
             VStack(spacing: 7) {
                 Text("MeepleMeet")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.title.weight(.bold))
                     .foregroundStyle(.primary)
                 Text(isCreatingAccount
                      ? "Crea tu cuenta y encuentra tu próxima mesa."

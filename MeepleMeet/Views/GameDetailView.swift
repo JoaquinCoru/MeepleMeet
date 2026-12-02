@@ -137,7 +137,7 @@ struct GameDetailView: View {
             .fill(Color.white.opacity(0.55))
             .overlay {
                 Text(game.placeholderEmoji ?? "🎲")
-                    .font(.system(size: 40))
+                    .font(.largeTitle)
             }
     }
 

@@ -19,7 +19,7 @@ struct LibraryNoSessionView: View {
                             .fill(.sand)
                             .frame(width: 96, height: 96)
                         Image(systemName: "books.vertical.fill")
-                            .font(.system(size: 40, weight: .medium))
+                            .font(.largeTitle.weight(.medium))
                             .foregroundStyle(.libraryAccent)
                     }
 

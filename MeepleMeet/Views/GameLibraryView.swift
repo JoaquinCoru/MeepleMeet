@@ -135,7 +135,7 @@ struct GameLibraryView: View {
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: "books.vertical")
-                .font(.system(size: 18, weight: .medium))
+                .font(.title3.weight(.medium))
             Text("\(libraryGameCount) \(libraryGameCount == 1 ? "juego" : "juegos")")
                 .font(.title3.bold())
             Text("Tu colección personal")

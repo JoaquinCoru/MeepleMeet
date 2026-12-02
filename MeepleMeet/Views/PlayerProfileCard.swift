@@ -19,7 +19,7 @@ struct PlayerProfileCard: View {
                         .frame(width: 82, height: 82)
                         .overlay {
                             Text(initials)
-                                .font(.system(size: 27, weight: .bold, design: .rounded))
+                                .font(.title.weight(.bold))
                                 .foregroundStyle(.playerInitialsGreen)
                         }
                     Circle()

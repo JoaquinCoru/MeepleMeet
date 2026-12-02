@@ -16,7 +16,7 @@ struct SessionRestoreView: View {
             if let errorMessage {
                 VStack(spacing: 16) {
                     Image(systemName: "wifi.exclamationmark")
-                        .font(.system(size: 34, weight: .medium))
+                        .font(.largeTitle.weight(.medium))
                         .foregroundStyle(.libraryAccent)
 
                     Text("No se pudo comprobar la sesión")

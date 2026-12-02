@@ -17,7 +17,7 @@ struct CreateMeetupView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Organiza una partida")
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .font(.title.weight(.bold))
                             .foregroundStyle(Color.meetupInk)
                         Text("Crea un plan y deja que otros jugadores se unan.")
                             .font(.subheadline)
