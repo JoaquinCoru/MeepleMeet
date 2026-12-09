@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct MeepleMeet: App {
     @State private var gamesViewModel = GamesVM()
+    @State private var meetupsViewModel = MeetupsVM()
     @State private var libraryViewModel = LibraryVM()
     @State private var authViewModel = AuthVM()
 
@@ -17,6 +18,7 @@ struct MeepleMeet: App {
         WindowGroup {
             RootTabView()
                 .environment(gamesViewModel)
+                .environment(meetupsViewModel)
                 .environment(libraryViewModel)
                 .environment(authViewModel)
         }

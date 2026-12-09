@@ -15,6 +15,10 @@ extension URL {
     static let getGames = api
         .appending(path: "games")
 
+    /// GET /api/v1/meetups
+    static let getMeetups = api
+        .appending(path: "meetups")
+
     /// GET /api/v1/collection
     static let getCollection = api
         .appending(path: "collection")

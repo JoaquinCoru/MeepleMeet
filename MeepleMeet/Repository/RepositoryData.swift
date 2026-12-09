@@ -28,6 +28,7 @@ extension Repository: LibraryRepository {}
 protocol RepositoryData: NetworkInteractor, Sendable {
     var jwtToken: Data? { get }
     func getGames() async throws -> [GameCatalogItem]
+    func getMeetups() async throws -> [Meetup]
     func getCollection() async throws -> [GameCatalogItem]
     func addToCollection(gameID: UUID) async throws
     func removeFromCollection(gameID: UUID) async throws
@@ -38,6 +39,13 @@ extension RepositoryData {
         try await getJSON(
             .request(url: .getGames),
             type: [GameCatalogItem].self
+        )
+    }
+
+    func getMeetups() async throws -> [Meetup] {
+        try await getJSON(
+            .request(url: .getMeetups, token: jwt),
+            type: [Meetup].self
         )
     }
 

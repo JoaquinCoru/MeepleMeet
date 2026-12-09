@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct MeetupsView: View {
+    @Environment(MeetupsVM.self) private var viewModel
     @State private var isShowingCreateMeetup = false
 
     var body: some View {
@@ -25,17 +26,16 @@ struct MeetupsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 12)
 
-                    ContentUnavailableView {
-                        Label("Aún no hay quedadas", systemImage: "person.3")
-                    } description: {
-                        Text("Cuando haya partidas abiertas cerca de ti, aparecerán aquí.")
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 300)
+                    meetupContent
                 }
                 .padding(.horizontal, 20)
+                .padding(.bottom, 16)
             }
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
+        .task {
+            await viewModel.loadMeetups()
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button {
                 isShowingCreateMeetup = true
@@ -61,9 +61,42 @@ struct MeetupsView: View {
         .navigationTitle("Quedadas")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    @ViewBuilder
+    private var meetupContent: some View {
+        switch viewModel.state {
+        case .idle, .loading:
+            ProgressView("Cargando quedadas…")
+                .frame(maxWidth: .infinity, minHeight: 220)
+        case .failed(let errorMessage):
+            ContentUnavailableView {
+                Label("No se pudieron cargar las quedadas", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(errorMessage)
+            } actions: {
+                Button("Reintentar") {
+                    Task { await viewModel.loadMeetups() }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 220)
+        case .loaded(let meetups) where meetups.isEmpty:
+            ContentUnavailableView {
+                Label("Aún no hay quedadas", systemImage: "person.3")
+            } description: {
+                Text("Cuando haya partidas abiertas cerca de ti, aparecerán aquí.")
+            }
+            .frame(maxWidth: .infinity, minHeight: 220)
+        case .loaded(let meetups):
+            LazyVStack(spacing: 12) {
+                ForEach(meetups) { meetup in
+                    MeetupListItemView(meetup: meetup)
+                }
+            }
+        }
+    }
 }
 
-#Preview {
+#Preview(traits: .meetupSampleData) {
     NavigationStack {
         MeetupsView()
     }

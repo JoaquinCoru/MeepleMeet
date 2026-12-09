@@ -88,22 +88,8 @@ struct MeetupListItemView: View {
     }
 }
 
-#Preview("Quedada disponible") {
-    MeetupListItemView(meetup: Meetup(
-        id: UUID(),
-        title: "Partida de Catan en Getafe",
-        description: nil,
-        startsAt: Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 7, hour: 17)) ?? .now,
-        location: "Getafe · Centro",
-        capacity: 4,
-        game: "Catan",
-        host: MeetupUser(id: UUID(), name: "Joaquín", email: "joaquin@example.com"),
-        participants: [
-            MeetupUser(id: UUID(), name: "Joaquín", email: "joaquin@example.com"),
-            MeetupUser(id: UUID(), name: "Ana", email: "ana@example.com"),
-            MeetupUser(id: UUID(), name: "Luis", email: "luis@example.com")
-        ]
-    ), onSelect: {})
+#Preview("Quedada disponible", traits: .meetupSampleData) {
+    MeetupListItemView(meetup: MeetupSampleData.meetups[0], onSelect: {})
     .padding()
     .background(Color.meetupCanvas)
 }
