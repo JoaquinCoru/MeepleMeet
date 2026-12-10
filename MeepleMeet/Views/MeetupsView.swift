@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct MeetupsView: View {
+    @Environment(AuthVM.self) private var authViewModel
     @Environment(MeetupsVM.self) private var viewModel
     @State private var isShowingCreateMeetup = false
 
@@ -37,24 +38,28 @@ struct MeetupsView: View {
             await viewModel.loadMeetups()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                isShowingCreateMeetup = true
-            } label: {
-                Label("Crear una quedada", systemImage: "plus")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .foregroundStyle(.white)
-                    .background(Color.meetupActionGreen, in: Capsule())
+            if case .authenticated = authViewModel.state {
+                Button {
+                    isShowingCreateMeetup = true
+                } label: {
+                    Label("Crear una quedada", systemImage: "plus")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .foregroundStyle(.white)
+                        .background(Color.meetupActionGreen, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+                .background(Color.meetupCanvas)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .background(Color.meetupCanvas)
         }
         .sheet(isPresented: $isShowingCreateMeetup) {
-            CreateMeetupView()
+            CreateMeetupView {
+                Task { await viewModel.refreshMeetups() }
+            }
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
@@ -68,11 +73,11 @@ struct MeetupsView: View {
         case .idle, .loading:
             ProgressView("Cargando quedadas…")
                 .frame(maxWidth: .infinity, minHeight: 220)
-        case .failed(let errorMessage):
+        case .failed(_):
             ContentUnavailableView {
                 Label("No se pudieron cargar las quedadas", systemImage: "wifi.exclamationmark")
             } description: {
-                Text(errorMessage)
+                Text("Inicia sesión o inténtalo más tarde")
             } actions: {
                 Button("Reintentar") {
                     Task { await viewModel.loadMeetups() }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Mastery26
 import SwiftUI
 
 enum MeetupSampleData {
@@ -71,16 +72,25 @@ struct MeetupPreviewModifier: PreviewModifier {
     typealias Context = MeetupPreviewContext
 
     static func makeSharedContext() async throws -> Context {
-        Context(meetups: MeetupsVM(meetups: MeetupSampleData.meetups))
+        Context(
+            meetups: MeetupsVM(meetups: MeetupSampleData.meetups),
+            auth: AuthVM(state: .authenticated(AuthenticatedUser(
+                id: UUID(),
+                name: "Alex Demo",
+                email: "alex@example.com"
+            )))
+        )
     }
 
     func body(content: Content, context: Context) -> some View {
         content.environment(context.meetups)
+            .environment(context.auth)
     }
 }
 
 struct MeetupPreviewContext {
     let meetups: MeetupsVM
+    let auth: AuthVM
 }
 
 extension PreviewTrait where T == Preview.ViewTraits {

@@ -19,6 +19,11 @@ extension URL {
     static let getMeetups = api
         .appending(path: "meetups")
 
+    /// POST /api/v1/meetups/create
+    static let createMeetup = api
+        .appending(path: "meetups")
+        .appending(path: "create")
+
     /// GET /api/v1/collection
     static let getCollection = api
         .appending(path: "collection")

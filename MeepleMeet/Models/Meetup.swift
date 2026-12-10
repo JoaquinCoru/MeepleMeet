@@ -29,3 +29,12 @@ struct MeetupUser: Codable, Hashable, Identifiable, Sendable {
     let name: String
     let email: String
 }
+
+struct CreateMeetupRequest: Encodable, Sendable {
+    let title: String
+    let description: String?
+    let startsAt: Date
+    let location: String
+    let capacity: Int
+    let game: String
+}

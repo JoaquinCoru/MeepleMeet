@@ -33,4 +33,14 @@ final class MeetupsVM {
             state = Task.isCancelled ? .idle : .failed(error.localizedDescription)
         }
     }
+
+    func refreshMeetups() async {
+        let previousState = state
+        state = .loading
+        do {
+            state = .loaded(try await Repository().getMeetups())
+        } catch {
+            state = Task.isCancelled ? previousState : .failed(error.localizedDescription)
+        }
+    }
 }

@@ -9,7 +9,8 @@ import SwiftUI
 
 struct CreateMeetupView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var viewModel = CreateMeetupVM()
+    @State private var vm = CreateMeetupVM()
+    var onCreated: () -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -27,24 +28,24 @@ struct CreateMeetupView: View {
 
                     VStack(alignment: .leading, spacing: 17) {
                         labeledField("Nombre de la quedada") {
-                            TextField("Ej. Tarde de juegos en Getafe", text: $viewModel.title)
+                            TextField("Ej. Tarde de juegos en Getafe", text: $vm.title)
                                 .textInputAutocapitalization(.sentences)
                         }
 
                         labeledField("Juego principal") {
-                            TextField("Ej. Catan", text: $viewModel.game)
+                            TextField("Ej. Catan", text: $vm.game)
                                 .textInputAutocapitalization(.words)
                         }
 
                         labeledField("Fecha y hora") {
-                            DatePicker("Fecha y hora", selection: $viewModel.date, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            DatePicker("Fecha y hora", selection: $vm.date, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                                 .labelsHidden()
                                 .datePickerStyle(.compact)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
 
                         labeledField("Lugar o zona") {
-                            TextField("Ej. Getafe · Centro", text: $viewModel.location)
+                            TextField("Ej. Getafe · Centro", text: $vm.location)
                                 .textInputAutocapitalization(.words)
                         }
 
@@ -53,14 +54,14 @@ struct CreateMeetupView: View {
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 0) {
-                                ForEach(viewModel.capacities, id: \.self) { value in
+                                ForEach(vm.capacities, id: \.self) { value in
                                     Button {
-                                        viewModel.capacity = value
+                                        vm.capacity = value
                                     } label: {
                                         HStack(spacing: 7) {
-                                            Image(systemName: viewModel.capacity == value ? "largecircle.fill.circle" : "circle")
+                                            Image(systemName: vm.capacity == value ? "largecircle.fill.circle" : "circle")
                                                 .font(.title3)
-                                                .foregroundStyle(viewModel.capacity == value ? Color.meetupActionGreen : Color.meetupUnselected)
+                                                .foregroundStyle(vm.capacity == value ? Color.meetupActionGreen : Color.meetupUnselected)
                                             Text("\(value)")
                                                 .font(.body.weight(.medium))
                                                 .foregroundStyle(.primary)
@@ -70,7 +71,7 @@ struct CreateMeetupView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("\(value) participantes")
-                                    .accessibilityAddTraits(viewModel.capacity == value ? .isSelected : [])
+                                    .accessibilityAddTraits(vm.capacity == value ? .isSelected : [])
                                 }
                             }
                         }
@@ -85,16 +86,36 @@ struct CreateMeetupView: View {
                         }
 
                         Button {
-                            dismiss()
+                            Task {
+                                if await vm.createMeetup() {
+                                    onCreated()
+                                    dismiss()
+                                }
+                            }
                         } label: {
-                            Text("Publicar quedada")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 52)
-                                .foregroundStyle(.white)
-                                .background(Color.meetupActionGreen, in: Capsule())
+                            Group {
+                                if vm.isSaving {
+                                    ProgressView()
+                                        .tint(.white)
+                                } else {
+                                    Text("Publicar quedada")
+                                        .font(.headline)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .foregroundStyle(.white)
+                            .background(Color.meetupActionGreen, in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .disabled(vm.isSaving || !vm.isValid)
+
+                        if let errorMessage = vm.errorMessage {
+                            Text("No se pudo publicar la quedada: \(errorMessage)")
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .padding(16)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -104,7 +125,21 @@ struct CreateMeetupView: View {
                 .padding(.bottom, 20)
             }
             .background(Color.meetupCanvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.meetupUnselected)
+                            .frame(width: 36, height: 36)
+                            .background(.white, in: Circle())
+                            .overlay(Circle().stroke(Color.meetupFieldBorder, lineWidth: 1))
+                    }
+                    .accessibilityLabel("Cerrar")
+                }
+            }
         }
         .tint(Color.meetupActionGreen)
     }
@@ -125,16 +160,16 @@ struct CreateMeetupView: View {
 
     private var previewCard: some View {
         VStack(alignment: .leading, spacing: 7) {
-                            Text(viewModel.game.isEmpty ? "Tu juego" : viewModel.game)
+            Text(vm.game.isEmpty ? "Tu juego" : vm.game)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.meetupActionGreen)
-                            Text(viewModel.title.isEmpty ? "Tu nueva quedada" : viewModel.title)
+            Text(vm.title.isEmpty ? "Tu nueva quedada" : vm.title)
                 .font(.headline)
                 .foregroundStyle(Color.meetupInk)
-                            Text("\(viewModel.date.formatted(date: .numeric, time: .shortened)) · \(viewModel.location.isEmpty ? "Añade un lugar" : viewModel.location)")
+            Text("\(vm.date.formatted(date: .numeric, time: .shortened)) · \(vm.location.isEmpty ? "Añade un lugar" : vm.location)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                            Text("Aforo máximo: \(viewModel.capacity) personas")
+            Text("Aforo máximo: \(vm.capacity) personas")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

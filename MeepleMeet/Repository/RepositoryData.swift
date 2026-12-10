@@ -29,6 +29,7 @@ protocol RepositoryData: NetworkInteractor, Sendable {
     var jwtToken: Data? { get }
     func getGames() async throws -> [GameCatalogItem]
     func getMeetups() async throws -> [Meetup]
+    func createMeetup(_ request: CreateMeetupRequest) async throws
     func getCollection() async throws -> [GameCatalogItem]
     func addToCollection(gameID: UUID) async throws
     func removeFromCollection(gameID: UUID) async throws
@@ -46,6 +47,13 @@ extension RepositoryData {
         try await getJSON(
             .request(url: .getMeetups, token: jwt),
             type: [Meetup].self
+        )
+    }
+
+    func createMeetup(_ request: CreateMeetupRequest) async throws {
+        try await getStatus(
+            .request(.post, url: .createMeetup, body: request, token: jwt),
+            status: 201
         )
     }
 
