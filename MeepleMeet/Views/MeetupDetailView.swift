@@ -63,23 +63,81 @@ struct MeetupDetailView: View {
             await viewModel.loadMeetup(id: meetupID)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if viewModel.meetup != nil, case .authenticated = authViewModel.state {
-                Button {} label: {
-                    Label("Apuntarme a la partida", systemImage: "checkmark")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .foregroundStyle(Color.meetupDetailPrimary)
-                        .background(Color.meetupActionGreen, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-                .background(Color.meetupCanvas)
+            if let meetup = viewModel.meetup,
+               case .authenticated(let user) = authViewModel.state {
+                participationButton(for: action(for: user, in: meetup))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
+                    .background(Color.meetupCanvas)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func participationButton(for action: ParticipationAction) -> some View {
+        Button {} label: {
+            Label(action.title, systemImage: action.symbol)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .foregroundStyle(action.foregroundColor)
+                .background(action.backgroundColor, in: Capsule())
+                .overlay {
+                    if case .leave = action {
+                        Capsule()
+                            .stroke(Color.trash, lineWidth: 1)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func action(for user: AuthenticatedUser, in meetup: Meetup) -> ParticipationAction {
+        if user.id == meetup.host.id {
+            return .delete
+        }
+        if meetup.participants.contains(where: { $0.id == user.id }) {
+            return .leave
+        }
+        return .join
+    }
+
+    private enum ParticipationAction {
+        case join
+        case leave
+        case delete
+
+        var title: String {
+            switch self {
+            case .join: "Apuntarme a la partida"
+            case .leave: "Desapuntarme de la partida"
+            case .delete: "Eliminar partida"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .join: "checkmark"
+            case .leave: "xmark"
+            case .delete: "trash"
+            }
+        }
+
+        var foregroundColor: Color {
+            switch self {
+            case .join, .delete: .meetupDetailPrimary
+            case .leave: .trash
+            }
+        }
+
+        var backgroundColor: Color {
+            switch self {
+            case .join: .meetupActionGreen
+            case .leave: .meetupPreview
+            case .delete: .trash
+            }
+        }
     }
 
     private func meetupSummary(_ meetup: Meetup) -> some View {
@@ -158,8 +216,10 @@ struct MeetupDetailView: View {
     }
 
     private func participantsCard(_ meetup: Meetup) -> some View {
-        VStack(spacing: 14) {
-            ForEach(meetup.participants) { participant in
+        let participants = orderedParticipants(for: meetup)
+
+        return VStack(spacing: 14) {
+            ForEach(participants) { participant in
                 HStack(spacing: 12) {
                     Image(systemName: "person")
                         .font(.body.weight(.medium))
@@ -187,6 +247,14 @@ struct MeetupDetailView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.meetupPreview, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func orderedParticipants(for meetup: Meetup) -> [MeetupUser] {
+        guard let host = meetup.participants.first(where: { $0.id == meetup.host.id }) else {
+            return meetup.participants
+        }
+
+        return [host] + meetup.participants.filter { $0.id != host.id }
     }
 
     private func availabilityLabel(for meetup: Meetup) -> String {
