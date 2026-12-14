@@ -63,6 +63,9 @@ struct MeetupsView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .navigationDestination(for: Meetup.self) { meetup in
+            MeetupDetailView(meetup: meetup)
+        }
         .navigationTitle("Quedadas")
         .navigationBarTitleDisplayMode(.inline)
     }

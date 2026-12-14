@@ -9,25 +9,20 @@ import SwiftUI
 
 struct MeetupListItemView: View {
     let meetup: Meetup
-    var onSelect: (() -> Void)? = nil
 
     var body: some View {
-        Group {
-            if let onSelect {
-                Button(action: onSelect) { cardContent }
-                    .buttonStyle(.plain)
-            } else {
-                cardContent
-            }
+        NavigationLink(value: meetup) {
+            cardContent
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(Color.meetupFieldBorder, lineWidth: 1)
+                }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.meetupFieldBorder, lineWidth: 1)
-        }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
     }
 
@@ -68,11 +63,9 @@ struct MeetupListItemView: View {
                         .font(.body)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    if onSelect != nil {
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.medium))
-                            .accessibilityHidden(true)
-                    }
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.medium))
+                        .accessibilityHidden(true)
                 }
                 .foregroundStyle(Color.gray)
             }
@@ -89,7 +82,9 @@ struct MeetupListItemView: View {
 }
 
 #Preview("Quedada disponible", traits: .meetupSampleData) {
-    MeetupListItemView(meetup: MeetupSampleData.meetups[0], onSelect: {})
-    .padding()
-    .background(Color.meetupCanvas)
+    NavigationStack {
+        MeetupListItemView(meetup: MeetupSampleData.meetups[0])
+            .padding()
+            .background(Color.meetupCanvas)
+    }
 }
