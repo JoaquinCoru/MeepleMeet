@@ -11,7 +11,7 @@ struct MeetupListItemView: View {
     let meetup: Meetup
 
     var body: some View {
-        NavigationLink(value: meetup) {
+        NavigationLink(value: meetup.id) {
             cardContent
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)

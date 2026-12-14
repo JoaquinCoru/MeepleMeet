@@ -63,11 +63,15 @@ struct MeetupsView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .navigationDestination(for: Meetup.self) { meetup in
-            MeetupDetailView(meetup: meetup)
+        .navigationDestination(for: UUID.self) { meetupID in
+            MeetupDetailView(meetupID: meetupID)
+                .environment(MeetupDetailVM())
         }
         .navigationTitle("Quedadas")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+           await viewModel.refreshMeetups()
+        }
     }
 
     @ViewBuilder

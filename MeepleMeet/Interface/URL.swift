@@ -19,6 +19,13 @@ extension URL {
     static let getMeetups = api
         .appending(path: "meetups")
 
+    /// GET /api/v1/meetups/:meetupID
+    static func getMeetup(id: UUID) -> URL {
+        api
+            .appending(path: "meetups")
+            .appending(path: id.uuidString)
+    }
+
     /// POST /api/v1/meetups/create
     static let createMeetup = api
         .appending(path: "meetups")

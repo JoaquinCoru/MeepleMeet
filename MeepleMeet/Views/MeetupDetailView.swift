@@ -8,44 +8,62 @@
 import SwiftUI
 
 struct MeetupDetailView: View {
-    let meetup: Meetup
+    let meetupID: UUID
 
+    @Environment(MeetupDetailVM.self) private var viewModel
     @Environment(AuthVM.self) private var authViewModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Label("Volver a quedadas", systemImage: "arrow.left")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Color.meetupActionGreen)
-                    }
-                    .buttonStyle(.plain)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Volver a quedadas", systemImage: "arrow.left")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Color.meetupActionGreen)
+                }
+                .buttonStyle(.plain)
 
-                    meetupSummary
+                if viewModel.isLoading || (viewModel.meetup == nil && viewModel.errorMessage == nil) {
+                    ProgressView("Cargando quedada…")
+                        .frame(maxWidth: .infinity, minHeight: 320)
+                } else if let meetup = viewModel.meetup {
+                    meetupSummary(meetup)
 
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("¿Qué vamos a jugar?")
-                        gameCard
+                        gameCard(meetup)
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("Participantes")
-                        participantsCard
+                        participantsCard(meetup)
                     }
+                } else {
+                    ContentUnavailableView {
+                        Label("No se pudo cargar la quedada", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(viewModel.errorMessage ?? "Inténtalo de nuevo más tarde.")
+                    } actions: {
+                        Button("Reintentar") {
+                            Task { await viewModel.loadMeetup(id: meetupID) }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 320)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 20)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
+        .task(id: meetupID) {
+            await viewModel.loadMeetup(id: meetupID)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if case .authenticated = authViewModel.state {
+            if viewModel.meetup != nil, case .authenticated = authViewModel.state {
                 Button {} label: {
                     Label("Apuntarme a la partida", systemImage: "checkmark")
                         .font(.headline)
@@ -64,9 +82,9 @@ struct MeetupDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private var meetupSummary: some View {
+    private func meetupSummary(_ meetup: Meetup) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(availabilityLabel)
+            Text(availabilityLabel(for: meetup))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.meetupAvailabilityText)
                 .padding(.horizontal, 11)
@@ -90,7 +108,7 @@ struct MeetupDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 detailRow(
                     symbol: "calendar",
-                    title: dateLabel,
+                    title: dateLabel(for: meetup),
                     subtitle: "Fecha y hora de la partida"
                 )
                 detailRow(
@@ -110,7 +128,7 @@ struct MeetupDetailView: View {
         .background(Color.meetupDetailCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private var gameCard: some View {
+    private func gameCard(_ meetup: Meetup) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "die.face.5")
                 .font(.title2)
@@ -139,7 +157,7 @@ struct MeetupDetailView: View {
         .background(Color.meetupPreview, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private var participantsCard: some View {
+    private func participantsCard(_ meetup: Meetup) -> some View {
         VStack(spacing: 14) {
             ForEach(meetup.participants) { participant in
                 HStack(spacing: 12) {
@@ -171,12 +189,12 @@ struct MeetupDetailView: View {
         .background(Color.meetupPreview, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private var availabilityLabel: String {
+    private func availabilityLabel(for meetup: Meetup) -> String {
         let places = meetup.availablePlaces
         return places == 0 ? "Completa" : "\(places) \(places == 1 ? "plaza libre" : "plazas libres")"
     }
 
-    private var dateLabel: String {
+    private func dateLabel(for meetup: Meetup) -> String {
         let spanish = Locale(identifier: "es_ES")
         let date = meetup.startsAt.formatted(.dateTime.day().month(.abbreviated).locale(spanish))
         let time = meetup.startsAt.formatted(.dateTime.hour().minute().locale(spanish))
@@ -211,6 +229,7 @@ struct MeetupDetailView: View {
 
 #Preview("Detalle de quedada", traits: .meetupSampleData) {
     NavigationStack {
-        MeetupDetailView(meetup: MeetupSampleData.meetups[0])
+        MeetupDetailView(meetupID: MeetupSampleData.meetups[0].id)
+            .environment(MeetupDetailVM(meetup: MeetupSampleData.meetups[0]))
     }
 }
