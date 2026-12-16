@@ -9,6 +9,8 @@ import SwiftUI
 
 struct MeetupDetailView: View {
     let meetupID: UUID
+    var onSearchMeetups: () -> Void
+    var onRequestLogin: () -> Void
 
     @Environment(MeetupDetailVM.self) private var viewModel
     @Environment(AuthVM.self) private var authViewModel
@@ -54,7 +56,11 @@ struct MeetupDetailView: View {
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
         .navigationDestination(item: $selectedGame) { game in
-            GameDetailView(game: game)
+            GameDetailView(
+                game: game,
+                onSearchMeetups: onSearchMeetups,
+                onRequestLogin: onRequestLogin
+            )
         }
         .task(id: meetupID) {
             await viewModel.loadMeetup(id: meetupID)
@@ -352,7 +358,11 @@ struct MeetupDetailView: View {
 
 #Preview("Detalle de quedada", traits: .meetupSampleData) {
     NavigationStack {
-        MeetupDetailView(meetupID: MeetupSampleData.meetups[0].id)
+        MeetupDetailView(
+            meetupID: MeetupSampleData.meetups[0].id,
+            onSearchMeetups: {},
+            onRequestLogin: {}
+        )
             .environment(MeetupDetailVM(meetup: MeetupSampleData.meetups[0]))
     }
 }

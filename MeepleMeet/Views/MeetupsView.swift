@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct MeetupsView: View {
+    var onSearchMeetups: () -> Void = {}
+    var onRequestLogin: () -> Void = {}
     @Environment(AuthVM.self) private var authViewModel
     @Environment(MeetupsVM.self) private var viewModel
     @State private var isShowingCreateMeetup = false
@@ -64,7 +66,11 @@ struct MeetupsView: View {
                 .presentationDragIndicator(.visible)
         }
         .navigationDestination(for: UUID.self) { meetupID in
-            MeetupDetailView(meetupID: meetupID)
+            MeetupDetailView(
+                meetupID: meetupID,
+                onSearchMeetups: onSearchMeetups,
+                onRequestLogin: onRequestLogin
+            )
                 .environment(MeetupDetailVM())
         }
         .navigationTitle("Quedadas")

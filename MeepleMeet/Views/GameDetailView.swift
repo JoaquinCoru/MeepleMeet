@@ -9,8 +9,8 @@ import SwiftUI
 
 struct GameDetailView: View {
     let game: GameCatalogItem
-    var onSearchMeetups: () -> Void = {}
-    var onRequestLogin: () -> Void = {}
+    var onSearchMeetups: () -> Void
+    var onRequestLogin: () -> Void
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
@@ -248,7 +248,11 @@ struct GameDetailView: View {
 
 #Preview("Detalle del juego", traits: .gamesSampleData) {
     NavigationStack {
-        GameDetailView(game: GamesSampleData.games[0])
+        GameDetailView(
+            game: GamesSampleData.games[0],
+            onSearchMeetups: {},
+            onRequestLogin: {}
+        )
     }
     .modifier(LibraryActionDialogs())
 }

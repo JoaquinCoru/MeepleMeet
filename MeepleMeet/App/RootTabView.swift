@@ -12,6 +12,7 @@ struct RootTabView: View {
     @Environment(LibraryVM.self) private var libraryViewModel
     @Environment(AuthVM.self) private var authViewModel
     @State private var selectedTab: AppTab = .inicio
+    @State private var meetupPath: [UUID] = []
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -23,6 +24,7 @@ struct RootTabView: View {
 
             GamesView(onSearchMeetups: {
                 selectedTab = .quedadas
+                meetupPath = []
             }, onRequestLogin: {
                 selectedTab = .perfil
             })
@@ -30,8 +32,13 @@ struct RootTabView: View {
             .tabItem { Label(AppTab.juegos.title, systemImage: AppTab.juegos.symbol) }
             .tag(AppTab.juegos)
 
-            NavigationStack {
-                MeetupsView()
+            NavigationStack(path: $meetupPath) {
+                MeetupsView(onSearchMeetups: {
+                    selectedTab = .quedadas
+                    meetupPath = []
+                }, onRequestLogin: {
+                    selectedTab = .perfil
+                })
             }
             .tabItem { Label(AppTab.quedadas.title, systemImage: AppTab.quedadas.symbol) }
             .tag(AppTab.quedadas)
@@ -41,6 +48,7 @@ struct RootTabView: View {
                     selectedTab = .juegos
                 } onSearchMeetups: {
                     selectedTab = .quedadas
+                    meetupPath = []
                 } onRequestLogin: {
                     selectedTab = .perfil
                 }
