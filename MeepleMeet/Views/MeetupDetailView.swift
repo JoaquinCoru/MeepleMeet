@@ -12,20 +12,14 @@ struct MeetupDetailView: View {
 
     @Environment(MeetupDetailVM.self) private var viewModel
     @Environment(AuthVM.self) private var authViewModel
-    @Environment(\.dismiss) private var dismiss
+    @State private var selectedGame: GameCatalogItem?
+    @State private var isShowingGameAlert = false
+    @State private var gameAlertTitle = ""
+    @State private var gameAlertMessage = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Button {
-                    dismiss()
-                } label: {
-                    Label("Volver a quedadas", systemImage: "arrow.left")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Color.meetupActionGreen)
-                }
-                .buttonStyle(.plain)
-
                 if viewModel.isLoading || (viewModel.meetup == nil && viewModel.errorMessage == nil) {
                     ProgressView("Cargando quedada…")
                         .frame(maxWidth: .infinity, minHeight: 320)
@@ -59,8 +53,19 @@ struct MeetupDetailView: View {
             .padding(.bottom, 20)
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
+        .navigationDestination(item: $selectedGame) { game in
+            GameDetailView(game: game)
+        }
         .task(id: meetupID) {
             await viewModel.loadMeetup(id: meetupID)
+            if let meetup = viewModel.meetup {
+                await viewModel.loadCatalogGame(named: meetup.game)
+            }
+        }
+        .alert(gameAlertTitle, isPresented: $isShowingGameAlert) {
+            Button("Aceptar", role: .cancel) {}
+        } message: {
+            Text(gameAlertMessage)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let meetup = viewModel.meetup,
@@ -72,7 +77,6 @@ struct MeetupDetailView: View {
                     .background(Color.meetupCanvas)
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func participationButton(for action: ParticipationAction) -> some View {
@@ -187,32 +191,83 @@ struct MeetupDetailView: View {
     }
 
     private func gameCard(_ meetup: Meetup) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: "die.face.5")
-                .font(.title2)
-                .foregroundStyle(Color.meetupInk)
-                .frame(width: 76, height: 76)
-                .background(Color.sand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        Button {
+            openGameDetails(for: meetup.game)
+        } label: {
+            HStack(spacing: 14) {
+                gameImage
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(meetup.game)
-                    .font(.headline)
-                    .foregroundStyle(Color.meetupInk)
-                Text("Ver detalles del juego")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.meetupUnselected)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(meetup.game)
+                        .font(.headline)
+                        .foregroundStyle(Color.meetupInk)
+                    Text(viewModel.isSearchingGame ? "Buscando en el catálogo…" : "Ver detalles del juego")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.meetupUnselected)
+                }
+
+                Spacer(minLength: 4)
+
+                if viewModel.isSearchingGame {
+                    ProgressView()
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.meetupUnselected)
+                        .accessibilityHidden(true)
+                }
             }
-
-            Spacer(minLength: 4)
-
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Color.meetupUnselected)
-                .accessibilityHidden(true)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.meetupPreview, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.meetupPreview, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .buttonStyle(.plain)
+        .disabled(viewModel.isSearchingGame)
+    }
+
+    @ViewBuilder
+    private var gameImage: some View {
+        if let imageURL = viewModel.catalogGame?.imageURL {
+            AsyncImage(url: imageURL) { phase in
+                if let image = phase.image {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } else if phase.error != nil {
+                    defaultGameImage
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.sand)
+                }
+            }
+            .frame(width: 76, height: 76)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            defaultGameImage
+        }
+    }
+
+    private var defaultGameImage: some View {
+        Image(systemName: "die.face.5")
+            .font(.title2)
+            .foregroundStyle(Color.meetupInk)
+            .frame(width: 76, height: 76)
+            .background(Color.sand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func openGameDetails(for name: String) {
+        if let game = viewModel.catalogGame {
+            selectedGame = game
+        } else if let error = viewModel.gameSearchError {
+            gameAlertTitle = "No se pudo buscar el juego"
+            gameAlertMessage = "\(error) Inténtalo de nuevo más tarde."
+            isShowingGameAlert = true
+        } else {
+            gameAlertTitle = "Juego no disponible"
+            gameAlertMessage = "No encontramos información de \(name) en el catálogo. Puedes pedir a un administrador que lo añada."
+            isShowingGameAlert = true
+        }
     }
 
     private func participantsCard(_ meetup: Meetup) -> some View {

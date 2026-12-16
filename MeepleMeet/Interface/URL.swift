@@ -15,6 +15,14 @@ extension URL {
     static let getGames = api
         .appending(path: "games")
 
+    /// GET /api/v1/games/search?name=...
+    static func searchGames(name: String) -> URL {
+        var components = URLComponents(url: api.appending(path: "games").appending(path: "search"),
+                                       resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "name", value: name)]
+        return components.url!
+    }
+
     /// GET /api/v1/meetups
     static let getMeetups = api
         .appending(path: "meetups")
