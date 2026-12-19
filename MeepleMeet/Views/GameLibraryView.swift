@@ -33,6 +33,7 @@ struct GameLibraryView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationBarHidden(true)
+            .modifier(LibraryActionDialogs())
             .navigationDestination(for: GameCatalogItem.self) { game in
                 GameDetailView(
                     game: game,
@@ -41,7 +42,6 @@ struct GameLibraryView: View {
                 )
             }
         }
-        .modifier(LibraryActionDialogs())
     }
 
     private var libraryList: some View {

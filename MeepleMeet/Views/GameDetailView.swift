@@ -69,6 +69,7 @@ struct GameDetailView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(game.title)
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(LibraryActionDialogs())
     }
 
     private var gameHeader: some View {
@@ -254,5 +255,4 @@ struct GameDetailView: View {
             onRequestLogin: {}
         )
     }
-    .modifier(LibraryActionDialogs())
 }
