@@ -17,6 +17,28 @@ enum AuthState {
     case notAuthenticated
 }
 
+enum LoginFormAlert {
+    case passwordRecovery
+    case registrationSucceeded
+    case registrationFailed
+
+    var title: String {
+        switch self {
+        case .passwordRecovery: "Muy pronto"
+        case .registrationSucceeded: "Cuenta creada"
+        case .registrationFailed: "No se pudo crear la cuenta"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .passwordRecovery: "La recuperación de contraseña estará disponible próximamente."
+        case .registrationSucceeded: "Tu cuenta se ha creado correctamente. Ya puedes iniciar sesión."
+        case .registrationFailed: "Comprueba los datos. Es posible que el correo ya esté registrado o que la contraseña tenga menos de 8 caracteres."
+        }
+    }
+}
+
 @Observable @MainActor
 final class AuthVM {
     private let installationMarkerKey = "hasCompletedInitialInstallation"
@@ -24,9 +46,63 @@ final class AuthVM {
     private(set) var state: AuthState
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private(set) var isCreatingAccount = false
+    private(set) var isPasswordVisible = false
+    private(set) var formAlert: LoginFormAlert?
+    var displayName = ""
+    var email = ""
+    var password = ""
+
+    var canSubmitForm: Bool {
+        guard !isLoading, !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !password.isEmpty else { return false }
+        return !isCreatingAccount || !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var isShowingFormAlert: Bool {
+        get { formAlert != nil }
+        set {
+            if !newValue { formAlert = nil }
+        }
+    }
 
     init(state: AuthState = .notChecked) {
         self.state = state
+    }
+
+    func toggleFormMode() {
+        guard !isLoading else { return }
+        isCreatingAccount.toggle()
+        password = ""
+        isPasswordVisible = false
+        clearError()
+    }
+
+    func togglePasswordVisibility() {
+        isPasswordVisible.toggle()
+    }
+
+    func showPasswordRecoveryNotice() {
+        formAlert = .passwordRecovery
+    }
+
+    func submitForm() async {
+        guard canSubmitForm else { return }
+        clearError()
+        if isCreatingAccount {
+            let succeeded = await register(name: displayName, email: email, password: password)
+            formAlert = succeeded ? .registrationSucceeded : .registrationFailed
+            if succeeded {
+                password = ""
+                isPasswordVisible = false
+            }
+        } else {
+            await login(email: email, password: password)
+            if case .authenticated = state {
+                password = ""
+                isPasswordVisible = false
+            }
+        }
     }
 
     func restoreSession() async {

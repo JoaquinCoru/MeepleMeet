@@ -15,16 +15,11 @@ struct LoginView: View {
         case password
     }
 
-    @State private var isCreatingAccount = false
-    @State private var displayName = ""
-    @State private var email = ""
-    @State private var password = ""
-    @State private var isPasswordVisible = false
-    @State private var showingComingSoon = false
-    @State private var registrationAlert: RegistrationAlert?
     @FocusState private var focusedField: Field?
 
     var body: some View {
+        @Bindable var bindableAuthViewModel = authViewModel
+
         ScrollView {
             VStack(spacing: 28) {
                 brandHeader
@@ -43,17 +38,10 @@ struct LoginView: View {
             focusedField = nil
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .alert("Muy pronto", isPresented: $showingComingSoon) {
+        .alert(authViewModel.formAlert?.title ?? "", isPresented: $bindableAuthViewModel.isShowingFormAlert) {
             Button("Entendido", role: .cancel) { }
         } message: {
-            Text("La recuperación de contraseña estará disponible próximamente.")
-        }
-        .alert(item: $registrationAlert) { alert in
-            Alert(
-                title: Text(alert.title),
-                message: Text(alert.message),
-                dismissButton: .default(Text("Entendido"))
-            )
+            Text(authViewModel.formAlert?.message ?? "")
         }
     }
 
@@ -73,7 +61,7 @@ struct LoginView: View {
                 Text("MeepleMeet")
                     .font(.title.weight(.bold))
                     .foregroundStyle(.primary)
-                Text(isCreatingAccount
+                Text(authViewModel.isCreatingAccount
                      ? "Crea tu cuenta y encuentra tu próxima mesa."
                      : "Entra en tu cuenta y vuelve a la mesa.")
                     .font(.subheadline)
@@ -84,11 +72,13 @@ struct LoginView: View {
     }
 
     private var formCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        @Bindable var bindableAuthViewModel = authViewModel
+
+        return VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(isCreatingAccount ? "Crear cuenta" : "Iniciar sesión")
+                Text(authViewModel.isCreatingAccount ? "Crear cuenta" : "Iniciar sesión")
                     .font(.title2.bold())
-                Text(isCreatingAccount
+                Text(authViewModel.isCreatingAccount
                      ? "Un perfil para tus juegos y quedadas."
                      : "Nos alegra tenerte de vuelta.")
                     .font(.subheadline)
@@ -96,9 +86,9 @@ struct LoginView: View {
             }
 
             VStack(spacing: 15) {
-                if isCreatingAccount {
+                if authViewModel.isCreatingAccount {
                     inputField(title: "Nombre", symbol: "person") {
-                        TextField("Cómo te llamamos", text: $displayName)
+                        TextField("Cómo te llamamos", text: $bindableAuthViewModel.displayName)
                             .textContentType(.name)
                             .textInputAutocapitalization(.words)
                             .focused($focusedField, equals: .displayName)
@@ -107,7 +97,7 @@ struct LoginView: View {
                 }
 
                 inputField(title: "Correo electrónico", symbol: "envelope") {
-                    TextField("tu@email.com", text: $email)
+                    TextField("tu@email.com", text: $bindableAuthViewModel.email)
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -118,30 +108,30 @@ struct LoginView: View {
                 inputField(title: "Contraseña", symbol: "lock") {
                     HStack(spacing: 10) {
                         Group {
-                            if isPasswordVisible {
-                                TextField("Tu contraseña", text: $password)
+                            if authViewModel.isPasswordVisible {
+                                TextField("Tu contraseña", text: $bindableAuthViewModel.password)
                             } else {
-                                SecureField("Tu contraseña", text: $password)
+                                SecureField("Tu contraseña", text: $bindableAuthViewModel.password)
                             }
                         }
-                        .textContentType(isCreatingAccount ? .newPassword : .password)
+                        .textContentType(authViewModel.isCreatingAccount ? .newPassword : .password)
                         .focused($focusedField, equals: .password)
 
                         Button {
-                            isPasswordVisible.toggle()
+                            authViewModel.togglePasswordVisibility()
                         } label: {
-                            Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                            Image(systemName: authViewModel.isPasswordVisible ? "eye.slash" : "eye")
                                 .foregroundStyle(.secondary)
                         }
-                        .accessibilityLabel(isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña")
+                        .accessibilityLabel(authViewModel.isPasswordVisible ? "Ocultar contraseña" : "Mostrar contraseña")
                     }
                 }
             }
 
-            if !isCreatingAccount {
+            if !authViewModel.isCreatingAccount {
                 HStack {
                     Spacer()
-                    Button("¿Has olvidado tu contraseña?") { showingComingSoon = true }
+                    Button("¿Has olvidado tu contraseña?") { authViewModel.showPasswordRecoveryNotice() }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.accent)
                 }
@@ -156,26 +146,13 @@ struct LoginView: View {
 
             Button {
                 focusedField = nil
-                Task {
-                    if isCreatingAccount {
-                        let succeeded = await authViewModel.register(
-                            name: displayName,
-                            email: email,
-                            password: password
-                        )
-                        registrationAlert = succeeded
-                            ? RegistrationAlert(title: "Cuenta creada", message: "Tu cuenta se ha creado correctamente. Ya puedes iniciar sesión.")
-                            : RegistrationAlert(title: "No se pudo crear la cuenta", message: "Comprueba los datos. Es posible que el correo ya esté registrado o que la contraseña tenga menos de 8 caracteres.")
-                    } else {
-                        await authViewModel.login(email: email, password: password)
-                    }
-                }
+                Task { await authViewModel.submitForm() }
             } label: {
                 HStack(spacing: 9) {
                     if authViewModel.isLoading {
                         ProgressView().tint(.white)
                     } else {
-                        Text(isCreatingAccount ? "Crear cuenta" : "Iniciar sesión")
+                        Text(authViewModel.isCreatingAccount ? "Crear cuenta" : "Iniciar sesión")
                         Image(systemName: "arrow.right")
                     }
                 }
@@ -186,19 +163,16 @@ struct LoginView: View {
                 .background(.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(authViewModel.isLoading || (isCreatingAccount
-                ? !canRegister
-                : email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty))
+            .disabled(!authViewModel.canSubmitForm)
             .opacity(authViewModel.isLoading ? 0.75 : 1)
             .padding(.top, 2)
 
             HStack(spacing: 5) {
-                Text(isCreatingAccount ? "¿Ya tienes cuenta?" : "¿Aún no tienes cuenta?")
+                Text(authViewModel.isCreatingAccount ? "¿Ya tienes cuenta?" : "¿Aún no tienes cuenta?")
                     .foregroundStyle(.secondary)
-                Button(isCreatingAccount ? "Inicia sesión" : "Regístrate") {
+                Button(authViewModel.isCreatingAccount ? "Inicia sesión" : "Regístrate") {
                     withAnimation(.easeInOut(duration: 0.22)) {
-                        isCreatingAccount.toggle()
-                        password = ""
+                        authViewModel.toggleFormMode()
                         focusedField = nil
                     }
                 }
@@ -216,12 +190,6 @@ struct LoginView: View {
                 .stroke(Color(uiColor: .separator).opacity(0.22), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.04), radius: 18, y: 8)
-    }
-
-    private var canRegister: Bool {
-        !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !password.isEmpty
     }
 
     private func inputField<Field: View>(
@@ -264,12 +232,6 @@ struct LoginView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
     }
-}
-
-private struct RegistrationAlert: Identifiable {
-    let id = UUID()
-    let title: String
-    let message: String
 }
 
 #Preview {
