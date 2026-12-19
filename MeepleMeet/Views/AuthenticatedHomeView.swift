@@ -125,14 +125,14 @@ struct AuthenticatedHomeView: View {
                 .foregroundStyle(Color.meetupInk)
 
             HStack(spacing: 12) {
-                exploreCard(
+                HomeExploreCard(
                     title: "Descubrir juegos",
                     subtitle: "Encuentra tu próxima partida",
                     symbol: "die.face.5",
                     tint: Color.libraryAccent,
                     action: onOpenGames
                 )
-                exploreCard(
+                HomeExploreCard(
                     title: "Buscar quedadas",
                     subtitle: "Hay sitio en la mesa",
                     symbol: "person.3",
@@ -141,40 +141,6 @@ struct AuthenticatedHomeView: View {
                 )
             }
         }
-    }
-
-    private func exploreCard(
-        title: String,
-        subtitle: String,
-        symbol: String,
-        tint: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 42, height: 42)
-                    .background(.white.opacity(0.8), in: Circle())
-
-                Text(title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color.meetupInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
-            .padding(14)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private var featuredGameSection: some View {

@@ -35,7 +35,14 @@ struct RootTabView: View {
                         onRequestLogin: { selectedTab = .perfil }
                     )
                 case .notAuthenticated:
-                    GuestHomeView()
+                    GuestHomeView(
+                        onOpenGames: { selectedTab = .juegos },
+                        onOpenMeetups: {
+                            meetupPath = []
+                            selectedTab = .quedadas
+                        },
+                        onRequestLogin: { selectedTab = .perfil }
+                    )
                 case .notChecked, .checkingSession:
                     SessionRestoreView()
                 case .restoreError(let errorMessage):
