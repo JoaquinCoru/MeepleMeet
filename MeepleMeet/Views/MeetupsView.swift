@@ -71,13 +71,9 @@ struct MeetupsView: View {
                 onSearchMeetups: onSearchMeetups,
                 onRequestLogin: onRequestLogin
             )
-                .environment(MeetupDetailVM())
         }
         .navigationTitle("Quedadas")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-           await viewModel.refreshMeetups()
-        }
     }
 
     @ViewBuilder

@@ -12,20 +12,29 @@ struct MeetupDetailView: View {
     var onSearchMeetups: () -> Void
     var onRequestLogin: () -> Void
 
-    @Environment(MeetupDetailVM.self) private var viewModel
+    @State private var viewModel: MeetupDetailVM
     @Environment(AuthVM.self) private var authViewModel
-    @State private var selectedGame: GameCatalogItem?
-    @State private var isShowingGameAlert = false
-    @State private var gameAlertTitle = ""
-    @State private var gameAlertMessage = ""
+    @Environment(MeetupsVM.self) private var meetupsViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(
+        meetupID: UUID,
+        onSearchMeetups: @escaping () -> Void,
+        onRequestLogin: @escaping () -> Void,
+        meetup: Meetup? = nil
+    ) {
+        self.meetupID = meetupID
+        self.onSearchMeetups = onSearchMeetups
+        self.onRequestLogin = onRequestLogin
+        _viewModel = State(initialValue: MeetupDetailVM(meetup: meetup))
+    }
 
     var body: some View {
+        @Bindable var bindableViewModel = viewModel
+
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if viewModel.isLoading || (viewModel.meetup == nil && viewModel.errorMessage == nil) {
-                    ProgressView("Cargando quedada…")
-                        .frame(maxWidth: .infinity, minHeight: 320)
-                } else if let meetup = viewModel.meetup {
+                if let meetup = viewModel.meetup {
                     meetupSummary(meetup)
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -37,6 +46,9 @@ struct MeetupDetailView: View {
                         sectionTitle("Participantes")
                         participantsCard(meetup)
                     }
+                } else if viewModel.isLoading || viewModel.errorMessage == nil {
+                    ProgressView("Cargando quedada…")
+                        .frame(maxWidth: .infinity, minHeight: 320)
                 } else {
                     ContentUnavailableView {
                         Label("No se pudo cargar la quedada", systemImage: "wifi.exclamationmark")
@@ -55,7 +67,7 @@ struct MeetupDetailView: View {
             .padding(.bottom, 20)
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
-        .navigationDestination(item: $selectedGame) { game in
+        .navigationDestination(item: $bindableViewModel.selectedGame) { game in
             GameDetailView(
                 game: game,
                 onSearchMeetups: onSearchMeetups,
@@ -68,25 +80,46 @@ struct MeetupDetailView: View {
                 await viewModel.loadCatalogGame(named: meetup.game)
             }
         }
-        .alert(gameAlertTitle, isPresented: $isShowingGameAlert) {
-            Button("Aceptar", role: .cancel) {}
+        .alert(viewModel.alert?.title ?? "", isPresented: $bindableViewModel.isShowingAlert) {
+            if case .confirmDeletion = viewModel.alert {
+                Button("Cancelar", role: .cancel) {}
+                Button("Eliminar partida", role: .destructive) {
+                    guard case .authenticated(let user) = authViewModel.state else { return }
+                    Task { await performParticipation(.delete, user: user) }
+                }
+            } else {
+                Button("Aceptar", role: .cancel) {}
+            }
         } message: {
-            Text(gameAlertMessage)
+            Text(viewModel.alert?.message ?? "")
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let meetup = viewModel.meetup,
-               case .authenticated(let user) = authViewModel.state {
-                participationButton(for: action(for: user, in: meetup))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 8)
-                    .background(Color.meetupCanvas)
+            if case .authenticated(let user) = authViewModel.state,
+               let action = viewModel.participationAction(for: user) {
+                VStack(spacing: 8) {
+                    if let error = viewModel.participationError {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(Color.trash)
+                    }
+                    participationButton(for: action, user: user)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+                .background(Color.meetupCanvas)
             }
         }
     }
 
-    private func participationButton(for action: ParticipationAction) -> some View {
-        Button {} label: {
+    private func participationButton(for action: ParticipationAction, user: AuthenticatedUser) -> some View {
+        Button {
+            if action == .delete {
+                viewModel.requestDeletionConfirmation()
+            } else {
+                Task { await performParticipation(action, user: user) }
+            }
+        } label: {
             Label(action.title, systemImage: action.symbol)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -101,52 +134,17 @@ struct MeetupDetailView: View {
                 }
         }
         .buttonStyle(.plain)
+        .disabled(viewModel.isPerformingParticipationAction)
     }
 
-    private func action(for user: AuthenticatedUser, in meetup: Meetup) -> ParticipationAction {
-        if user.id == meetup.host.id {
-            return .delete
-        }
-        if meetup.participants.contains(where: { $0.id == user.id }) {
-            return .leave
-        }
-        return .join
-    }
-
-    private enum ParticipationAction {
-        case join
-        case leave
-        case delete
-
-        var title: String {
-            switch self {
-            case .join: "Apuntarme a la partida"
-            case .leave: "Desapuntarme de la partida"
-            case .delete: "Eliminar partida"
+    private func performParticipation(_ action: ParticipationAction, user: AuthenticatedUser) async {
+        switch await viewModel.performParticipationAction(action, user: user, meetupsViewModel: meetupsViewModel) {
+        case .succeeded:
+            if action == .delete {
+                dismiss()
             }
-        }
-
-        var symbol: String {
-            switch self {
-            case .join: "checkmark"
-            case .leave: "xmark"
-            case .delete: "trash"
-            }
-        }
-
-        var foregroundColor: Color {
-            switch self {
-            case .join, .delete: .meetupDetailPrimary
-            case .leave: .trash
-            }
-        }
-
-        var backgroundColor: Color {
-            switch self {
-            case .join: .meetupActionGreen
-            case .leave: .meetupPreview
-            case .delete: .trash
-            }
+        case .failed:
+            break
         }
     }
 
@@ -263,17 +261,7 @@ struct MeetupDetailView: View {
     }
 
     private func openGameDetails(for name: String) {
-        if let game = viewModel.catalogGame {
-            selectedGame = game
-        } else if let error = viewModel.gameSearchError {
-            gameAlertTitle = "No se pudo buscar el juego"
-            gameAlertMessage = "\(error) Inténtalo de nuevo más tarde."
-            isShowingGameAlert = true
-        } else {
-            gameAlertTitle = "Juego no disponible"
-            gameAlertMessage = "No encontramos información de \(name) en el catálogo. Puedes pedir a un administrador que lo añada."
-            isShowingGameAlert = true
-        }
+        viewModel.openGameDetails(for: name)
     }
 
     private func participantsCard(_ meetup: Meetup) -> some View {
@@ -356,13 +344,38 @@ struct MeetupDetailView: View {
     }
 }
 
+private extension ParticipationAction {
+    var symbol: String {
+        switch self {
+        case .join: "checkmark"
+        case .leave: "xmark"
+        case .delete: "trash"
+        }
+    }
+
+    var foregroundColor: Color {
+        switch self {
+        case .join, .delete: .meetupDetailPrimary
+        case .leave: .trash
+        }
+    }
+
+    var backgroundColor: Color {
+        switch self {
+        case .join: .meetupActionGreen
+        case .leave: .meetupPreview
+        case .delete: .trash
+        }
+    }
+}
+
 #Preview("Detalle de quedada", traits: .meetupSampleData) {
     NavigationStack {
         MeetupDetailView(
             meetupID: MeetupSampleData.meetups[0].id,
             onSearchMeetups: {},
-            onRequestLogin: {}
+            onRequestLogin: {},
+            meetup: MeetupSampleData.meetups[0]
         )
-            .environment(MeetupDetailVM(meetup: MeetupSampleData.meetups[0]))
     }
 }

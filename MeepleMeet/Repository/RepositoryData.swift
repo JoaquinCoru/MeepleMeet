@@ -33,6 +33,9 @@ protocol RepositoryData: NetworkInteractor, Sendable {
     func getLatestJoinedMeetup() async throws -> Meetup
     func getMeetup(id: UUID) async throws -> Meetup
     func createMeetup(_ request: CreateMeetupRequest) async throws
+    func addParticipant(meetupID: UUID) async throws
+    func removeParticipant(meetupID: UUID) async throws
+    func deleteMeetup(id: UUID) async throws
     func getCollection() async throws -> [GameCatalogItem]
     func addToCollection(gameID: UUID) async throws
     func removeFromCollection(gameID: UUID) async throws
@@ -78,6 +81,27 @@ extension RepositoryData {
         try await getStatus(
             .request(.post, url: .createMeetup, body: request, token: jwt),
             status: 201
+        )
+    }
+
+    func addParticipant(meetupID: UUID) async throws {
+        try await getStatus(
+            .request(.post, url: .meetupParticipants(id: meetupID), token: jwt),
+            status: 201
+        )
+    }
+
+    func removeParticipant(meetupID: UUID) async throws {
+        try await getStatus(
+            .request(.delete, url: .meetupParticipants(id: meetupID), token: jwt),
+            status: 204
+        )
+    }
+
+    func deleteMeetup(id: UUID) async throws {
+        try await getStatus(
+            .request(.delete, url: .getMeetup(id: id), token: jwt),
+            status: 204
         )
     }
 
