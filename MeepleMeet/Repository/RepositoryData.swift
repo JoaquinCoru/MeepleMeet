@@ -8,6 +8,10 @@
 import Foundation
 import Mastery26
 
+struct LibraryMembership: Decodable, Sendable {
+    let isInLibrary: Bool
+}
+
 struct Repository: RepositoryData {
     @Keychain(key: "jwt") private var token
     var jwtToken: Data? { token }
@@ -20,6 +24,7 @@ struct Repository: RepositoryData {
 protocol LibraryRepository: Sendable {
     func getCollection() async throws -> [GameCatalogItem]
     func getLatestCollectionGame() async throws -> GameCatalogItem
+    func checkIsInLibrary(gameID: UUID) async throws -> Bool
     func addToCollection(gameID: UUID) async throws
     func removeFromCollection(gameID: UUID) async throws
 }
@@ -118,6 +123,14 @@ extension RepositoryData {
             .request(url: .getLatestCollectionGame, token: jwt),
             type: GameCatalogItem.self
         )
+    }
+
+    func checkIsInLibrary(gameID: UUID) async throws -> Bool {
+        let membership = try await getJSON(
+            .request(url: .checkCollection(gameID: gameID), token: jwt),
+            type: LibraryMembership.self
+        )
+        return membership.isInLibrary
     }
 
     func addToCollection(gameID: UUID) async throws {

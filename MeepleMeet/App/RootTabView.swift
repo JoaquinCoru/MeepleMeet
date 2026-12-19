@@ -31,7 +31,8 @@ struct RootTabView: View {
                             meetupPath = [meetupID]
                             selectedTab = .quedadas
                         },
-                        onOpenLibrary: { selectedTab = .ludoteca }
+                        onOpenLibrary: { selectedTab = .ludoteca },
+                        onRequestLogin: { selectedTab = .perfil }
                     )
                 case .notAuthenticated:
                     GuestHomeView()

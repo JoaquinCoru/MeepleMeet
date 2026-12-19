@@ -22,6 +22,10 @@ private struct PreviewLibraryRepository: LibraryRepository {
         return game
     }
 
+    func checkIsInLibrary(gameID: UUID) async throws -> Bool {
+        GamesSampleData.libraryGames.contains { $0.id == gameID }
+    }
+
     func addToCollection(gameID: UUID) async throws {}
     func removeFromCollection(gameID: UUID) async throws {}
 }

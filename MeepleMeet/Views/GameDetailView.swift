@@ -14,6 +14,12 @@ struct GameDetailView: View {
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
+    @State private var viewModel = GameDetailVM()
+
+    private struct MembershipTaskID: Equatable {
+        let gameID: UUID
+        let userID: UUID
+    }
 
     var body: some View {
         ScrollView {
@@ -69,7 +75,16 @@ struct GameDetailView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(game.title)
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(LibraryActionDialogs())
+        .modifier(LibraryActionDialogs { gameID in
+            if gameID == game.id {
+                viewModel.updateMembership(false)
+            }
+        })
+        .task(id: membershipTaskID) {
+            if let membershipTaskID {
+                await viewModel.checkMembership(for: membershipTaskID.gameID)
+            }
+        }
     }
 
     private var gameHeader: some View {
@@ -168,8 +183,38 @@ struct GameDetailView: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
+    @ViewBuilder
     private var libraryButton: some View {
-        let buttonState = libraryViewModel.buttonState(for: game.id)
+        if case .authenticated = authViewModel.state {
+            if let isInLibrary = viewModel.isInLibrary {
+                libraryActionButton(isInLibrary: isInLibrary)
+            } else if let message = viewModel.membershipError {
+                VStack(spacing: 8) {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Reintentar") {
+                        Task { await viewModel.checkMembership(for: game.id) }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                ProgressView("Comprobando tu ludoteca…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+            }
+        } else {
+            libraryActionButton(isInLibrary: false)
+        }
+    }
+
+    private var membershipTaskID: MembershipTaskID? {
+        guard case .authenticated(let user) = authViewModel.state else { return nil }
+        return MembershipTaskID(gameID: game.id, userID: user.id)
+    }
+
+    private func libraryActionButton(isInLibrary: Bool) -> some View {
+        let buttonState = libraryViewModel.buttonState(for: game.id, isInLibrary: isInLibrary)
 
         return VStack(spacing: 8) {
             Button {
@@ -178,8 +223,10 @@ struct GameDetailView: View {
                     return
                 }
                 Task {
-                    let result = await libraryViewModel.performLibraryAction(for: game)
-                    if result == .sessionExpired {
+                    let result = await libraryViewModel.performLibraryAction(for: game, isInLibrary: isInLibrary)
+                    if result == .succeeded {
+                        viewModel.updateMembership(true)
+                    } else if result == .sessionExpired {
                         await authViewModel.invalidateSession()
                     }
                 }

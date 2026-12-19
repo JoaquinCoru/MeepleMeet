@@ -49,7 +49,6 @@ final class LibraryVM {
     private(set) var latestGameState: DataState<GameCatalogItem?> = .idle
     private(set) var actionState: LibraryActionState = .idle
     private let repository: any LibraryRepository
-    private var locallyAddedGameIDs: Set<UUID> = []
     private var latestGameUserID: UUID?
     private var latestGameRevision = 0
 
@@ -147,23 +146,8 @@ final class LibraryVM {
 
         do {
             state = .loaded(try await repository.getCollection())
-            locallyAddedGameIDs.removeAll()
         } catch {
             state = Task.isCancelled ? .idle : .failed(error.localizedDescription)
-        }
-    }
-
-    func isInLibrary(gameID: UUID) -> Bool {
-        if case .loaded(let games) = state {
-            return games.contains(where: { $0.id == gameID })
-        }
-        if locallyAddedGameIDs.contains(gameID) { return true }
-
-        switch actionState {
-        case .confirmingRemoval(let game): return game.id == gameID
-        case .removing(let removingID): return removingID == gameID
-        case .failed(let failedID, .remove, _): return failedID == gameID
-        case .idle, .adding(_), .failed(_, .add, _): return false
         }
     }
 
@@ -177,16 +161,16 @@ final class LibraryVM {
         return removingID == gameID
     }
 
-    func buttonState(for gameID: UUID) -> LibraryButtonState {
+    func buttonState(for gameID: UUID, isInLibrary: Bool) -> LibraryButtonState {
         if isAdding(gameID: gameID) { return .adding }
         if isRemoving(gameID: gameID) { return .removing }
-        if isInLibrary(gameID: gameID) { return .inLibrary }
+        if isInLibrary { return .inLibrary }
         return .available
     }
 
-    func performLibraryAction(for game: GameCatalogItem) async -> LibraryActionResult {
+    func performLibraryAction(for game: GameCatalogItem, isInLibrary: Bool) async -> LibraryActionResult {
         guard case .idle = actionState else { return .failed }
-        if isInLibrary(gameID: game.id) {
+        if isInLibrary {
             requestRemovalConfirmation(for: game)
             return .confirmationRequested
         }
@@ -244,7 +228,6 @@ final class LibraryVM {
         do {
             try await repository.removeFromCollection(gameID: game.id)
             removeFromLoadedLibrary(game)
-            locallyAddedGameIDs.remove(game.id)
             actionState = .idle
             await updateLatestGameAfterRemoval(gameID: game.id)
             return .succeeded
@@ -277,7 +260,6 @@ final class LibraryVM {
     }
 
     private func markAsInLibrary(_ game: GameCatalogItem, newlyAdded: Bool = true) {
-        locallyAddedGameIDs.insert(game.id)
         if newlyAdded {
             latestGameRevision += 1
             latestGameState = .loaded(game)

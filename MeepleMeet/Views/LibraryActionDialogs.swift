@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct LibraryActionDialogs: ViewModifier {
+    var onRemovalCompleted: (UUID) -> Void = { _ in }
+
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
 
@@ -25,7 +27,9 @@ struct LibraryActionDialogs: ViewModifier {
                         guard let game = libraryViewModel.beginRemoval() else { return }
                         Task {
                             let result = await libraryViewModel.confirmRemoval(game)
-                            if result == .sessionExpired {
+                            if result == .succeeded {
+                                onRemovalCompleted(game.id)
+                            } else if result == .sessionExpired {
                                 await authViewModel.invalidateSession()
                             }
                         }

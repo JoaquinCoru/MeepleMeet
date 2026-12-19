@@ -13,6 +13,7 @@ struct AuthenticatedHomeView: View {
     var onOpenMeetups: () -> Void = {}
     var onOpenMeetup: (UUID) -> Void = { _ in }
     var onOpenLibrary: () -> Void = {}
+    var onRequestLogin: () -> Void = {}
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
@@ -216,34 +217,45 @@ struct AuthenticatedHomeView: View {
     @ViewBuilder
     private func featuredGameContent(_ featuredGame: GameCatalogItem?) -> some View {
         if let featuredGame {
-            HStack(spacing: 14) {
-                featuredGameImage(featuredGame)
+            NavigationLink {
+                GameDetailView(
+                    game: featuredGame,
+                    onSearchMeetups: onOpenMeetups,
+                    onRequestLogin: onRequestLogin
+                )
+                .toolbar(.visible, for: .navigationBar)
+            } label: {
+                HStack(spacing: 14) {
+                    featuredGameImage(featuredGame)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(featuredGame.title)
-                        .font(.headline)
-                        .foregroundStyle(Color.meetupInk)
-                    Text(featuredGame.detailsLabel ?? "En tu ludoteca")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let duration = featuredGame.durationLabel {
-                        Text("En tu ludoteca · \(duration)")
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(featuredGame.title)
+                            .font(.headline)
+                            .foregroundStyle(Color.meetupInk)
+                        Text(featuredGame.detailsLabel ?? "En tu ludoteca")
                             .font(.caption)
-                            .foregroundStyle(Color.meetupActionGreen)
+                            .foregroundStyle(.secondary)
+                        if let duration = featuredGame.durationLabel {
+                            Text("En tu ludoteca · \(duration)")
+                                .font(.caption)
+                                .foregroundStyle(Color.meetupActionGreen)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(Color.meetupFieldBorder, lineWidth: 1)
+                }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.meetupFieldBorder, lineWidth: 1)
-            }
+            .buttonStyle(.plain)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Tu ludoteca empieza aquí")
