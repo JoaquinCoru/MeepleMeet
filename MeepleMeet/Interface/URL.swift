@@ -53,6 +53,10 @@ extension URL {
     static let getCollection = api
         .appending(path: "collection")
 
+    /// GET /api/v1/collection/latest
+    static let getLatestCollectionGame = getCollection
+        .appending(path: "latest")
+
     /// POST /api/v1/collection/:gameID
     static func addToCollection(gameID: UUID) -> URL {
         api

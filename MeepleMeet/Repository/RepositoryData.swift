@@ -19,6 +19,7 @@ struct Repository: RepositoryData {
 @APIActor
 protocol LibraryRepository: Sendable {
     func getCollection() async throws -> [GameCatalogItem]
+    func getLatestCollectionGame() async throws -> GameCatalogItem
     func addToCollection(gameID: UUID) async throws
     func removeFromCollection(gameID: UUID) async throws
 }
@@ -109,6 +110,13 @@ extension RepositoryData {
         try await getJSON(
             .request(url: .getCollection, token: jwt),
             type: [GameCatalogItem].self
+        )
+    }
+
+    func getLatestCollectionGame() async throws -> GameCatalogItem {
+        try await getJSON(
+            .request(url: .getLatestCollectionGame, token: jwt),
+            type: GameCatalogItem.self
         )
     }
 

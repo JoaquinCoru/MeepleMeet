@@ -46,9 +46,12 @@ enum LibraryButtonState: Equatable {
 @Observable @MainActor
 final class LibraryVM {
     private(set) var state: DataState<[GameCatalogItem]>
+    private(set) var latestGameState: DataState<GameCatalogItem?> = .idle
     private(set) var actionState: LibraryActionState = .idle
     private let repository: any LibraryRepository
     private var locallyAddedGameIDs: Set<UUID> = []
+    private var latestGameUserID: UUID?
+    private var latestGameRevision = 0
 
     var isShowingActionAlert: Bool {
         get {
@@ -97,8 +100,40 @@ final class LibraryVM {
         self.repository = repository
         if let libraryGames {
             state = .loaded(libraryGames)
+            latestGameState = .loaded(libraryGames.last)
         } else {
             state = .idle
+        }
+    }
+
+    func loadLatestGame(for userID: UUID) async {
+        if latestGameUserID != userID {
+            latestGameUserID = userID
+            latestGameRevision += 1
+            latestGameState = .idle
+        }
+        switch latestGameState {
+        case .idle, .failed:
+            break
+        case .loading, .loaded:
+            return
+        }
+        let revision = latestGameRevision
+        latestGameState = .loading
+
+        do {
+            let game = try await repository.getLatestCollectionGame()
+            guard revision == latestGameRevision else { return }
+            latestGameState = Task.isCancelled ? .idle : .loaded(game)
+        } catch {
+            guard revision == latestGameRevision else { return }
+            if Task.isCancelled {
+                latestGameState = .idle
+            } else if case NetworkError.status(404) = error {
+                latestGameState = .loaded(nil)
+            } else {
+                latestGameState = .failed(error.localizedDescription)
+            }
         }
     }
 
@@ -168,7 +203,7 @@ final class LibraryVM {
             actionState = .idle
             return .succeeded
         } catch NetworkError.status(409) {
-            markAsInLibrary(game)
+            markAsInLibrary(game, newlyAdded: false)
             actionState = .idle
             return .succeeded
         } catch NetworkError.status(401) {
@@ -211,6 +246,7 @@ final class LibraryVM {
             removeFromLoadedLibrary(game)
             locallyAddedGameIDs.remove(game.id)
             actionState = .idle
+            await updateLatestGameAfterRemoval(gameID: game.id)
             return .succeeded
         } catch NetworkError.status(401) {
             actionState = .failed(
@@ -240,8 +276,12 @@ final class LibraryVM {
         state = .loaded(games)
     }
 
-    private func markAsInLibrary(_ game: GameCatalogItem) {
+    private func markAsInLibrary(_ game: GameCatalogItem, newlyAdded: Bool = true) {
         locallyAddedGameIDs.insert(game.id)
+        if newlyAdded {
+            latestGameRevision += 1
+            latestGameState = .loaded(game)
+        }
         switch state {
         case .loaded(var games):
             guard !games.contains(where: { $0.id == game.id }) else { return }
@@ -251,6 +291,17 @@ final class LibraryVM {
             state = .idle
         case .idle, .loading:
             break
+        }
+    }
+
+    private func updateLatestGameAfterRemoval(gameID: UUID) async {
+        latestGameRevision += 1
+        if case .loaded(let game) = latestGameState, game?.id != gameID {
+            return
+        }
+        latestGameState = .idle
+        if let latestGameUserID {
+            await loadLatestGame(for: latestGameUserID)
         }
     }
 }

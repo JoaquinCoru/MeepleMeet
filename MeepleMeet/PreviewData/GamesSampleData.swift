@@ -17,6 +17,11 @@ private struct PreviewLibraryRepository: LibraryRepository {
         GamesSampleData.libraryGames
     }
 
+    func getLatestCollectionGame() async throws -> GameCatalogItem {
+        guard let game = GamesSampleData.libraryGames.last else { throw NetworkError.status(404) }
+        return game
+    }
+
     func addToCollection(gameID: UUID) async throws {}
     func removeFromCollection(gameID: UUID) async throws {}
 }

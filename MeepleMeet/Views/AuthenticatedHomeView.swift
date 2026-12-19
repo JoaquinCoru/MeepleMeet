@@ -15,7 +15,7 @@ struct AuthenticatedHomeView: View {
     var onOpenLibrary: () -> Void = {}
 
     @Environment(AuthVM.self) private var authViewModel
-    private let featuredGame = GamesSampleData.libraryGames.last
+    @Environment(LibraryVM.self) private var libraryViewModel
 
     var body: some View {
         ScrollView {
@@ -33,6 +33,11 @@ struct AuthenticatedHomeView: View {
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .task(id: authenticatedUserID) {
+            if let authenticatedUserID {
+                await libraryViewModel.loadLatestGame(for: authenticatedUserID)
+            }
+        }
     }
 
     private var greeting: some View {
@@ -183,55 +188,101 @@ struct AuthenticatedHomeView: View {
                     .foregroundStyle(Color.meetupActionGreen)
             }
 
-            if let featuredGame {
-                HStack(spacing: 14) {
-                    Text(featuredGame.placeholderEmoji ?? "🎲")
-                        .font(.largeTitle)
-                        .frame(width: 68, height: 76)
-                        .background(Color.libraryAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(featuredGame.title)
-                            .font(.headline)
-                            .foregroundStyle(Color.meetupInk)
-                        Text(featuredGame.detailsLabel ?? "En tu ludoteca")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if let duration = featuredGame.durationLabel {
-                            Text("En tu ludoteca · \(duration)")
-                                .font(.caption)
-                                .foregroundStyle(Color.meetupActionGreen)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(Color.meetupFieldBorder, lineWidth: 1)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Tu ludoteca empieza aquí")
-                        .font(.headline)
-                        .foregroundStyle(Color.meetupInk)
-                    Text("Añade tu primer juego y descubre quién puede llevarlo a la mesa.")
+            switch libraryViewModel.latestGameState {
+            case .idle, .loading:
+                ProgressView("Cargando tu ludoteca…")
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+            case .failed(let message):
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(message)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Button("Explorar juegos", action: onOpenGames)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.meetupActionGreen)
+                    Button("Reintentar") {
+                        if let authenticatedUserID {
+                            Task { await libraryViewModel.loadLatestGame(for: authenticatedUserID) }
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.meetupActionGreen)
                 }
                 .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            case .loaded(let featuredGame):
+                featuredGameContent(featuredGame)
             }
         }
+    }
+
+    @ViewBuilder
+    private func featuredGameContent(_ featuredGame: GameCatalogItem?) -> some View {
+        if let featuredGame {
+            HStack(spacing: 14) {
+                featuredGameImage(featuredGame)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(featuredGame.title)
+                        .font(.headline)
+                        .foregroundStyle(Color.meetupInk)
+                    Text(featuredGame.detailsLabel ?? "En tu ludoteca")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let duration = featuredGame.durationLabel {
+                        Text("En tu ludoteca · \(duration)")
+                            .font(.caption)
+                            .foregroundStyle(Color.meetupActionGreen)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.meetupFieldBorder, lineWidth: 1)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tu ludoteca empieza aquí")
+                    .font(.headline)
+                    .foregroundStyle(Color.meetupInk)
+                Text("Añade tu primer juego y descubre quién puede llevarlo a la mesa.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button("Explorar juegos", action: onOpenGames)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.meetupActionGreen)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+
+    private func featuredGameImage(_ game: GameCatalogItem) -> some View {
+        AsyncImage(url: game.imageURL) { phase in
+            if let image = phase.image {
+                image
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Text(game.placeholderEmoji ?? "🎲")
+                    .font(.largeTitle)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.libraryAccent.opacity(0.12))
+            }
+        }
+        .frame(width: 68, height: 76)
+        .clipShape(.rect(cornerRadius: 16))
+        .accessibilityLabel("Imagen de \(game.title)")
+    }
+
+    private var authenticatedUserID: UUID? {
+        guard case .authenticated(let user) = authViewModel.state else { return nil }
+        return user.id
     }
 
     private var userName: String {
