@@ -17,7 +17,25 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                HomeView()
+                switch authViewModel.state {
+                case .authenticated:
+                    AuthenticatedHomeView(
+                        onOpenGames: { selectedTab = .juegos },
+                        onOpenMeetups: {
+                            selectedTab = .quedadas
+                            meetupPath = []
+                        },
+                        onOpenLibrary: { selectedTab = .ludoteca }
+                    )
+                case .notAuthenticated:
+                    GuestHomeView()
+                case .notChecked, .checkingSession:
+                    SessionRestoreView()
+                case .restoreError(let errorMessage):
+                    SessionRestoreView(errorMessage: errorMessage) {
+                        Task { await authViewModel.restoreSession() }
+                    }
+                }
             }
             .tabItem { Label(AppTab.inicio.title, systemImage: AppTab.inicio.symbol) }
             .tag(AppTab.inicio)

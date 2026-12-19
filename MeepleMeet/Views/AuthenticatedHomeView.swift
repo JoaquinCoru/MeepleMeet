@@ -1,0 +1,236 @@
+//
+//  AuthenticatedHomeView.swift
+//  MeepleMeet
+//
+//  Created by Joaquín Corugedo Rodríguez on 16/12/2026.
+//
+
+import SwiftUI
+
+struct AuthenticatedHomeView: View {
+    var onOpenGames: () -> Void = {}
+    var onOpenMeetups: () -> Void = {}
+    var onOpenLibrary: () -> Void = {}
+
+    @Environment(AuthVM.self) private var authViewModel
+    private let featuredGame = GamesSampleData.libraryGames.last
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                greeting
+                nextMeetupCard
+                exploreSection
+                featuredGameSection
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+        }
+        .background(Color.meetupCanvas.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var greeting: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("MEEPLEMEET")
+                .font(.caption.weight(.semibold))
+                .tracking(1.2)
+                .foregroundStyle(.secondary)
+
+            Text("¡Hola, \(userName)! 👋")
+                .font(.largeTitle.bold())
+                .foregroundStyle(Color.meetupInk)
+                .minimumScaleFactor(0.8)
+                .lineLimit(1)
+
+            Text("¿A qué jugamos hoy?")
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var nextMeetupCard: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack {
+                Text("TU PRÓXIMA QUEDADA")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(Color.meetupActionGreen)
+                Spacer()
+                Text("SÁB · 20")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.meetupActionGreen)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background(Color.meetupActionGreen.opacity(0.12), in: Capsule())
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Noche de Catan")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(Color.meetupInk)
+                Label("18:30 · La Guarida, Madrid", systemImage: "mappin.and.ellipse")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Label("3 de 4 jugadores", systemImage: "person.2")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Button(action: onOpenMeetups) {
+                HStack {
+                    Text("Ver quedada")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .frame(height: 44)
+                .background(Color.meetupActionGreen, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.meetupFieldBorder, lineWidth: 1)
+        }
+    }
+
+    private var exploreSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Explora MeepleMeet")
+                .font(.title3.bold())
+                .foregroundStyle(Color.meetupInk)
+
+            HStack(spacing: 12) {
+                exploreCard(
+                    title: "Descubrir juegos",
+                    subtitle: "Encuentra tu próxima partida",
+                    symbol: "die.face.5",
+                    tint: Color.libraryAccent,
+                    action: onOpenGames
+                )
+                exploreCard(
+                    title: "Buscar quedadas",
+                    subtitle: "Hay sitio en la mesa",
+                    symbol: "person.3",
+                    tint: Color.profileAmber,
+                    action: onOpenMeetups
+                )
+            }
+        }
+    }
+
+    private func exploreCard(
+        title: String,
+        subtitle: String,
+        symbol: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 42, height: 42)
+                    .background(.white.opacity(0.8), in: Circle())
+
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.meetupInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
+            .padding(14)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var featuredGameSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Para sacar a mesa")
+                    .font(.title3.bold())
+                    .foregroundStyle(Color.meetupInk)
+                Spacer()
+                Button("Ver ludoteca", action: onOpenLibrary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.meetupActionGreen)
+            }
+
+            if let featuredGame {
+                HStack(spacing: 14) {
+                    Text(featuredGame.placeholderEmoji ?? "🎲")
+                        .font(.largeTitle)
+                        .frame(width: 68, height: 76)
+                        .background(Color.libraryAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(featuredGame.title)
+                            .font(.headline)
+                            .foregroundStyle(Color.meetupInk)
+                        Text(featuredGame.detailsLabel ?? "En tu ludoteca")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if let duration = featuredGame.durationLabel {
+                            Text("En tu ludoteca · \(duration)")
+                                .font(.caption)
+                                .foregroundStyle(Color.meetupActionGreen)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(Color.meetupFieldBorder, lineWidth: 1)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Tu ludoteca empieza aquí")
+                        .font(.headline)
+                        .foregroundStyle(Color.meetupInk)
+                    Text("Añade tu primer juego y descubre quién puede llevarlo a la mesa.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Button("Explorar juegos", action: onOpenGames)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.meetupActionGreen)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+        }
+    }
+
+    private var userName: String {
+        guard case .authenticated(let user) = authViewModel.state else { return "jugador" }
+        return user.name.components(separatedBy: " ").first ?? user.name
+    }
+}
+
+#Preview(traits: .gamesSampleData) {
+    NavigationStack {
+        AuthenticatedHomeView()
+    }
+}
