@@ -8,8 +8,10 @@
 import SwiftUI
 
 struct AuthenticatedHomeView: View {
+    var nextMeetup: Meetup?
     var onOpenGames: () -> Void = {}
     var onOpenMeetups: () -> Void = {}
+    var onOpenMeetup: (UUID) -> Void = { _ in }
     var onOpenLibrary: () -> Void = {}
 
     @Environment(AuthVM.self) private var authViewModel
@@ -19,7 +21,9 @@ struct AuthenticatedHomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 greeting
-                nextMeetupCard
+                if let nextMeetup {
+                    nextMeetupCard(nextMeetup)
+                }
                 exploreSection
                 featuredGameSection
             }
@@ -51,7 +55,7 @@ struct AuthenticatedHomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var nextMeetupCard: some View {
+    private func nextMeetupCard(_ meetup: Meetup) -> some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack {
                 Text("TU PRÓXIMA QUEDADA")
@@ -59,7 +63,9 @@ struct AuthenticatedHomeView: View {
                     .tracking(0.8)
                     .foregroundStyle(Color.meetupActionGreen)
                 Spacer()
-                Text("SÁB · 20")
+                Text(meetup.startsAt.formatted(
+                    .dateTime.weekday(.abbreviated).day().locale(Locale(identifier: "es_ES"))
+                ).uppercased())
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color.meetupActionGreen)
                     .padding(.horizontal, 11)
@@ -68,18 +74,23 @@ struct AuthenticatedHomeView: View {
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("Noche de Catan")
+                Text(meetup.title)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(Color.meetupInk)
-                Label("18:30 · La Guarida, Madrid", systemImage: "mappin.and.ellipse")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Label("3 de 4 jugadores", systemImage: "person.2")
+                Label(
+                    "\(meetup.startsAt.formatted(.dateTime.hour().minute().locale(Locale(identifier: "es_ES")))) · \(meetup.location)",
+                    systemImage: "mappin.and.ellipse"
+                )
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                Label("\(meetup.participants.count) de \(meetup.capacity) jugadores", systemImage: "person.2")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
-            Button(action: onOpenMeetups) {
+            Button {
+                onOpenMeetup(meetup.id)
+            } label: {
                 HStack {
                     Text("Ver quedada")
                     Image(systemName: "arrow.right")
@@ -231,6 +242,6 @@ struct AuthenticatedHomeView: View {
 
 #Preview(traits: .gamesSampleData) {
     NavigationStack {
-        AuthenticatedHomeView()
+        AuthenticatedHomeView(nextMeetup: MeetupSampleData.meetups.first)
     }
 }
