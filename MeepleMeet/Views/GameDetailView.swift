@@ -14,6 +14,7 @@ struct GameDetailView: View {
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
+    @Environment(\.libraryActor) private var libraryActor
     @State private var viewModel = GameDetailVM()
 
     private struct MembershipTaskID: Equatable {
@@ -218,12 +219,15 @@ struct GameDetailView: View {
 
         return VStack(spacing: 8) {
             Button {
-                guard hasAuthenticatedSession else {
+                guard case .authenticated(let user) = authViewModel.state else {
                     onRequestLogin()
                     return
                 }
+                guard let libraryActor else { return }
                 Task {
-                    let result = await libraryViewModel.performLibraryAction(for: game, isInLibrary: isInLibrary)
+                    let result = await libraryViewModel.performLibraryAction(for: game, isInLibrary: isInLibrary) {
+                        try await libraryActor.addGame(game, for: user.id)
+                    }
                     if result == .succeeded {
                         viewModel.updateMembership(true)
                     } else if result == .sessionExpired {

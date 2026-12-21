@@ -17,6 +17,7 @@ struct AuthenticatedHomeView: View {
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
+    @Environment(\.libraryActor) private var libraryActor
 
     var body: some View {
         ScrollView {
@@ -34,11 +35,6 @@ struct AuthenticatedHomeView: View {
         }
         .background(Color.meetupCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: authenticatedUserID) {
-            if let authenticatedUserID {
-                await libraryViewModel.loadLatestGame(for: authenticatedUserID)
-            }
-        }
     }
 
     private var greeting: some View {
@@ -166,8 +162,12 @@ struct AuthenticatedHomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Button("Reintentar") {
-                        if let authenticatedUserID {
-                            Task { await libraryViewModel.loadLatestGame(for: authenticatedUserID) }
+                        if authenticatedUserID != nil, let libraryActor {
+                            Task {
+                                await libraryViewModel.loadLatestGame {
+                                    try await libraryActor.getLatestGame()
+                                }
+                            }
                         }
                     }
                     .font(.subheadline.weight(.semibold))

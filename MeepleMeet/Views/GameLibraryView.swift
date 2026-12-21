@@ -5,6 +5,7 @@
 //  Created by Joaquín Corugedo Rodríguez on 31/10/2026.
 //
 
+import SwiftData
 import SwiftUI
 
 struct GameLibraryView: View {
@@ -13,6 +14,8 @@ struct GameLibraryView: View {
     var onRequestLogin: () -> Void = {}
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var viewModel
+    @Environment(\.libraryActor) private var libraryActor
+    @Query(sort: \LibraryGame.title) private var cachedGames: [LibraryGame]
     @State private var path: [GameCatalogItem] = []
 
     var body: some View {
@@ -67,31 +70,42 @@ struct GameLibraryView: View {
             }
 
             Section {
-                switch viewModel.state {
-                case .idle, .loading:
-                    ProgressView("Cargando tu ludoteca…")
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                case .failed(let errorMessage):
-                    ContentUnavailableView {
-                        Label("No se pudo cargar la ludoteca", systemImage: "wifi.exclamationmark")
-                    } description: {
+                if case .failed(let errorMessage) = viewModel.state {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(errorMessage)
-                    } actions: {
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                         Button("Reintentar") {
-                            Task { await viewModel.loadLibraryGames() }
+                            guard case .authenticated(let user) = authViewModel.state,
+                                  let libraryActor else { return }
+                            Task {
+                                await viewModel.loadLibraryGames {
+                                    try await libraryActor.setSession(userID: user.id)
+                                    try await libraryActor.loadLibraryGames(for: user.id)
+                                }
+                            }
                         }
                     }
-                    .listRowBackground(Color.clear)
-                case .loaded(let games) where games.isEmpty:
-                    ContentUnavailableView {
-                        Label("Tu ludoteca está vacía", systemImage: "books.vertical")
-                    } description: {
-                        Text("Añade juegos desde el catálogo para compartir qué puedes llevar a la mesa.")
+                }
+                if libraryGames.isEmpty {
+                    switch viewModel.state {
+                    case .idle, .loading:
+                        ProgressView("Cargando tu ludoteca…")
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    case .failed:
+                        EmptyView()
+                    case .loaded:
+                        ContentUnavailableView {
+                            Label("Tu ludoteca está vacía", systemImage: "books.vertical")
+                        } description: {
+                            Text("Añade juegos desde el catálogo para compartir qué puedes llevar a la mesa.")
+                        }
+                        .padding(.vertical, 8)
                     }
-                    .padding(.vertical, 8)
-                case .loaded(let games):
-                    ForEach(games) { game in
+                } else {
+                    ForEach(libraryGames) { storedGame in
+                        let game = storedGame.toCatalogItem()
                         GameListItemView(
                             game: game,
                             trailingSymbol: nil,
@@ -127,9 +141,6 @@ struct GameLibraryView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
-        .task {
-            await viewModel.loadLibraryGames()
-        }
     }
 
     private var summaryCard: some View {
@@ -148,9 +159,13 @@ struct GameLibraryView: View {
         .background(.libraryAccent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
+    private var libraryGames: [LibraryGame] {
+        guard case .authenticated(let user) = authViewModel.state else { return [] }
+        return cachedGames.filter { $0.userID == user.id }
+    }
+
     private var libraryGameCount: Int {
-        guard case .loaded(let games) = viewModel.state else { return 0 }
-        return games.count
+        libraryGames.count
     }
 
     private var ownersPrompt: some View {
@@ -184,6 +199,7 @@ struct GameLibraryView: View {
 
 #Preview("Ludoteca sin sesión") {
     GameLibraryView()
-        .environment(LibraryVM(libraryGames: GamesSampleData.libraryGames))
+        .environment(LibraryVM())
         .environment(AuthVM(state: .notAuthenticated))
+        .modelContainer(for: LibraryGame.self, inMemory: true)
 }

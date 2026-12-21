@@ -10,6 +10,7 @@ import SwiftUI
 struct RootTabView: View {
     @Environment(GamesVM.self) private var gamesViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
+    @Environment(\.libraryActor) private var libraryActor
     @Environment(MeetupsVM.self) private var meetupsViewModel
     @Environment(AuthVM.self) private var authViewModel
     @State private var selectedTab: AppTab = .inicio
@@ -106,6 +107,29 @@ struct RootTabView: View {
         }
         .task {
             await authViewModel.restoreSession()
+        }
+        .task(id: authenticatedUserID) {
+            guard let libraryActor else { return }
+            let userID = authenticatedUserID
+            libraryViewModel.reset()
+            if let userID {
+                await libraryViewModel.loadLibraryGames {
+                    try Task.checkCancellation()
+                    try await libraryActor.setSession(userID: userID)
+                    try Task.checkCancellation()
+                    try await libraryActor.loadLibraryGames(for: userID)
+                }
+                guard !Task.isCancelled else { return }
+                await libraryViewModel.loadLatestGame {
+                    try await libraryActor.getLatestGame()
+                }
+            } else {
+                do {
+                    try await libraryActor.setSession(userID: nil)
+                } catch {
+                    libraryViewModel.showLoadError(error)
+                }
+            }
         }
         .onChange(of: selectedTab) { _, tab in
             guard tab == .inicio, let userID = authenticatedUserID else { return }

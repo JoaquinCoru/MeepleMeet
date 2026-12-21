@@ -12,6 +12,7 @@ struct LibraryActionDialogs: ViewModifier {
 
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
+    @Environment(\.libraryActor) private var libraryActor
 
     func body(content: Content) -> some View {
         @Bindable var bindableLibraryViewModel = libraryViewModel
@@ -24,11 +25,17 @@ struct LibraryActionDialogs: ViewModifier {
                         libraryViewModel.cancelRemovalConfirmation()
                     }
                     Button("Quitar", role: .destructive) {
-                        guard let game = libraryViewModel.beginRemoval() else { return }
+                        guard case .authenticated(let user) = authViewModel.state,
+                              let libraryActor, let game = libraryViewModel.beginRemoval() else { return }
                         Task {
-                            let result = await libraryViewModel.confirmRemoval(game)
+                            let result = await libraryViewModel.confirmRemoval(game) {
+                                try await libraryActor.removeGame(id: game.id, for: user.id)
+                            }
                             if result == .succeeded {
                                 onRemovalCompleted(game.id)
+                                await libraryViewModel.loadLatestGame {
+                                    try await libraryActor.getLatestGame()
+                                }
                             } else if result == .sessionExpired {
                                 await authViewModel.invalidateSession()
                             }

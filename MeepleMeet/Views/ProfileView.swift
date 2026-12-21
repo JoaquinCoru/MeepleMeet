@@ -5,6 +5,7 @@
 //  Created by Joaquín Corugedo Rodríguez on 31/10/2026.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ProfileView: View {
@@ -15,6 +16,7 @@ struct ProfileView: View {
     @Environment(AuthVM.self) private var authViewModel
     @Environment(LibraryVM.self) private var libraryViewModel
     @Environment(GamesVM.self) private var gamesViewModel
+    @Query private var cachedGames: [LibraryGame]
     @State private var isShowingLogoutConfirmation = false
 
     var body: some View {
@@ -117,19 +119,24 @@ struct ProfileView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .task {
-            async let loadLibrary: Void = libraryViewModel.loadLibraryGames()
-            async let loadGames: Void = gamesViewModel.loadGames()
-            _ = await (loadLibrary, loadGames)
+            await gamesViewModel.loadGames()
         }
     }
 
+    private var libraryGames: [LibraryGame] {
+        guard case .authenticated(let user) = authViewModel.state else { return [] }
+        return cachedGames.filter { $0.userID == user.id }
+    }
+
     private var libraryGameCount: Int? {
-        guard case .loaded(let games) = libraryViewModel.state else { return nil }
-        return games.count
+        if libraryGames.isEmpty, case .idle = libraryViewModel.state { return nil }
+        if libraryGames.isEmpty, case .loading = libraryViewModel.state { return nil }
+        if libraryGames.isEmpty, case .failed = libraryViewModel.state { return nil }
+        return libraryGames.count
     }
 
     private var undiscoveredGameCount: Int? {
-        guard case .loaded(let libraryGames) = libraryViewModel.state,
+        guard libraryGameCount != nil,
               case .loaded(let catalogGames) = gamesViewModel.state else { return nil }
         let ownedIDs = Set(libraryGames.map(\.id))
         return catalogGames.filter { !ownedIDs.contains($0.id) }.count

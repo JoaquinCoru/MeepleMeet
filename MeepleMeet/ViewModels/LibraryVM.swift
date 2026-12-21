@@ -45,18 +45,14 @@ enum LibraryButtonState: Equatable {
 
 @Observable @MainActor
 final class LibraryVM {
-    private(set) var state: DataState<[GameCatalogItem]>
+    private(set) var state: DataState<Void> = .idle
     private(set) var latestGameState: DataState<GameCatalogItem?> = .idle
     private(set) var actionState: LibraryActionState = .idle
-    private let repository: any LibraryRepository
-    private var latestGameUserID: UUID?
-    private var latestGameRevision = 0
-
     var isShowingActionAlert: Bool {
         get {
             switch actionState {
-            case .confirmingRemoval, .failed: return true
-            case .idle, .adding, .removing: return false
+            case .confirmingRemoval, .failed: true
+            case .idle, .adding, .removing: false
             }
         }
         set {
@@ -88,127 +84,86 @@ final class LibraryVM {
     }
 
     var canStartAction: Bool {
-        if case .idle = actionState { return true }
-        return false
-    }
-
-    init(
-        libraryGames: [GameCatalogItem]? = nil,
-        repository: any LibraryRepository = Repository()
-    ) {
-        self.repository = repository
-        if let libraryGames {
-            state = .loaded(libraryGames)
-            latestGameState = .loaded(libraryGames.last)
-        } else {
-            state = .idle
-        }
-    }
-
-    func loadLatestGame(for userID: UUID) async {
-        if latestGameUserID != userID {
-            latestGameUserID = userID
-            latestGameRevision += 1
-            latestGameState = .idle
-        }
-        switch latestGameState {
-        case .idle, .failed:
-            break
-        case .loading, .loaded:
-            return
-        }
-        let revision = latestGameRevision
-        latestGameState = .loading
-
-        do {
-            let game = try await repository.getLatestCollectionGame()
-            guard revision == latestGameRevision else { return }
-            latestGameState = Task.isCancelled ? .idle : .loaded(game)
-        } catch {
-            guard revision == latestGameRevision else { return }
-            if Task.isCancelled {
-                latestGameState = .idle
-            } else if case NetworkError.status(404) = error {
-                latestGameState = .loaded(nil)
-            } else {
-                latestGameState = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    func loadLibraryGames() async {
+        guard case .idle = actionState else { return false }
         switch state {
-        case .idle, .failed(_):
-            state = .loading
-        case .loading, .loaded(_):
-            return
+        case .idle, .loading: return false
+        case .loaded, .failed: return true
         }
+    }
 
+    func reset() {
+        state = .idle
+        latestGameState = .idle
+        actionState = .idle
+    }
+
+    func showLoadError(_ error: any Error) {
+        state = .failed(error.localizedDescription)
+    }
+
+    func loadLibraryGames(_ load: () async throws -> Void) async {
+        if case .loading = state { return }
+        state = .loading
         do {
-            state = .loaded(try await repository.getCollection())
+            try await load()
+            guard !Task.isCancelled else { return }
+            state = .loaded(())
         } catch {
-            state = Task.isCancelled ? .idle : .failed(error.localizedDescription)
+            guard !Task.isCancelled else { return }
+            showLoadError(error)
         }
     }
 
-    func isAdding(gameID: UUID) -> Bool {
-        guard case .adding(let addingID) = actionState else { return false }
-        return addingID == gameID
-    }
-
-    func isRemoving(gameID: UUID) -> Bool {
-        guard case .removing(let removingID) = actionState else { return false }
-        return removingID == gameID
+    func loadLatestGame(_ load: () async throws -> GameCatalogItem) async {
+        switch latestGameState {
+        case .idle, .failed: break
+        case .loading, .loaded: return
+        }
+        latestGameState = .loading
+        do {
+            let game = try await load()
+            guard !Task.isCancelled, case .loading = latestGameState else { return }
+            latestGameState = .loaded(game)
+        } catch NetworkError.status(404) {
+            guard !Task.isCancelled, case .loading = latestGameState else { return }
+            latestGameState = .loaded(nil)
+        } catch {
+            guard !Task.isCancelled, case .loading = latestGameState else { return }
+            latestGameState = .failed(error.localizedDescription)
+        }
     }
 
     func buttonState(for gameID: UUID, isInLibrary: Bool) -> LibraryButtonState {
-        if isAdding(gameID: gameID) { return .adding }
-        if isRemoving(gameID: gameID) { return .removing }
-        if isInLibrary { return .inLibrary }
-        return .available
+        if case .adding(let id) = actionState, id == gameID { return .adding }
+        if case .removing(let id) = actionState, id == gameID { return .removing }
+        return isInLibrary ? .inLibrary : .available
     }
 
-    func performLibraryAction(for game: GameCatalogItem, isInLibrary: Bool) async -> LibraryActionResult {
-        guard case .idle = actionState else { return .failed }
+    func performLibraryAction(
+        for game: GameCatalogItem,
+        isInLibrary: Bool,
+        add: () async throws -> Bool
+    ) async -> LibraryActionResult {
+        guard canStartAction else { return .failed }
         if isInLibrary {
             requestRemovalConfirmation(for: game)
             return .confirmationRequested
         }
-        return await addToLibrary(game)
-    }
-
-    func addToLibrary(_ game: GameCatalogItem) async -> LibraryActionResult {
-        guard case .idle = actionState else { return .failed }
         actionState = .adding(game.id)
-
         do {
-            try await repository.addToCollection(gameID: game.id)
-            markAsInLibrary(game)
+            let newlyAdded = try await add()
+            guard case .adding(let id) = actionState, id == game.id else { return .failed }
+            if newlyAdded { latestGameState = .loaded(game) }
             actionState = .idle
             return .succeeded
-        } catch NetworkError.status(409) {
-            markAsInLibrary(game, newlyAdded: false)
-            actionState = .idle
-            return .succeeded
-        } catch NetworkError.status(401) {
-            actionState = .failed(
-                gameID: game.id,
-                operation: .add,
-                message: "Tu sesión ha caducado. Inicia sesión de nuevo para añadir este juego."
-            )
-            return .sessionExpired
         } catch {
-            actionState = .failed(
-                gameID: game.id,
-                operation: .add,
-                message: "No se pudo añadir el juego. Inténtalo de nuevo."
-            )
-            return .failed
+            guard case .adding(let id) = actionState, id == game.id else { return .failed }
+            return actionFailure(error, gameID: game.id, operation: .add)
         }
     }
 
     func requestRemovalConfirmation(for game: GameCatalogItem) {
-        guard case .idle = actionState else { return }
+        guard canStartAction else { return }
         actionState = .confirmingRemoval(game)
     }
 
@@ -223,28 +178,20 @@ final class LibraryVM {
         return game
     }
 
-    func confirmRemoval(_ game: GameCatalogItem) async -> LibraryActionResult {
-        guard case .removing(let gameID) = actionState, gameID == game.id else { return .failed }
+    func confirmRemoval(_ game: GameCatalogItem, remove: () async throws -> Void) async -> LibraryActionResult {
+        guard case .removing(let id) = actionState, id == game.id else { return .failed }
         do {
-            try await repository.removeFromCollection(gameID: game.id)
-            removeFromLoadedLibrary(game)
+            try await remove()
+            guard case .removing(let id) = actionState, id == game.id else { return .failed }
             actionState = .idle
-            await updateLatestGameAfterRemoval(gameID: game.id)
+            if case .loaded(let latest) = latestGameState, latest?.id != game.id {
+                return .succeeded
+            }
+            latestGameState = .idle
             return .succeeded
-        } catch NetworkError.status(401) {
-            actionState = .failed(
-                gameID: game.id,
-                operation: .remove,
-                message: "Tu sesión ha caducado. Inicia sesión de nuevo para quitar este juego."
-            )
-            return .sessionExpired
         } catch {
-            actionState = .failed(
-                gameID: game.id,
-                operation: .remove,
-                message: "No se pudo quitar el juego. Inténtalo de nuevo."
-            )
-            return .failed
+            guard case .removing(let id) = actionState, id == game.id else { return .failed }
+            return actionFailure(error, gameID: game.id, operation: .remove)
         }
     }
 
@@ -253,37 +200,22 @@ final class LibraryVM {
         actionState = .idle
     }
 
-    private func removeFromLoadedLibrary(_ game: GameCatalogItem) {
-        guard case .loaded(var games) = state else { return }
-        games.removeAll { $0.id == game.id }
-        state = .loaded(games)
-    }
-
-    private func markAsInLibrary(_ game: GameCatalogItem, newlyAdded: Bool = true) {
-        if newlyAdded {
-            latestGameRevision += 1
-            latestGameState = .loaded(game)
+    private func actionFailure(_ error: any Error, gameID: UUID, operation: LibraryOperation) -> LibraryActionResult {
+        if case NetworkError.status(401) = error {
+            let action = operation == .add ? "añadir" : "quitar"
+            actionState = .failed(
+                gameID: gameID,
+                operation: operation,
+                message: "Tu sesión ha caducado. Inicia sesión de nuevo para \(action) este juego."
+            )
+            return .sessionExpired
         }
-        switch state {
-        case .loaded(var games):
-            guard !games.contains(where: { $0.id == game.id }) else { return }
-            games.append(game)
-            state = .loaded(games)
-        case .failed(_):
-            state = .idle
-        case .idle, .loading:
-            break
-        }
-    }
-
-    private func updateLatestGameAfterRemoval(gameID: UUID) async {
-        latestGameRevision += 1
-        if case .loaded(let game) = latestGameState, game?.id != gameID {
-            return
-        }
-        latestGameState = .idle
-        if let latestGameUserID {
-            await loadLatestGame(for: latestGameUserID)
-        }
+        let action = operation == .add ? "añadir" : "quitar"
+        actionState = .failed(
+            gameID: gameID,
+            operation: operation,
+            message: "No se pudo \(action) el juego. Inténtalo de nuevo."
+        )
+        return .failed
     }
 }
