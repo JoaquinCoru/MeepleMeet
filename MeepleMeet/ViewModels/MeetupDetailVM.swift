@@ -132,6 +132,13 @@ final class MeetupDetailVM {
             case .delete:
                 try await repository.deleteMeetup(id: meetup.id)
             }
+            if action != .delete {
+                do {
+                    self.meetup = try await repository.getMeetup(id: meetup.id)
+                } catch {
+                    participationError = "La acción se completó, pero no se pudo actualizar la lista de participantes. \(error.localizedDescription)"
+                }
+            }
             await meetupsViewModel.refreshMeetups()
             await meetupsViewModel.refreshNextMeetup(for: user.id)
             return .succeeded
