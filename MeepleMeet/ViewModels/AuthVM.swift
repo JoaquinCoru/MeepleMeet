@@ -117,8 +117,7 @@ final class AuthVM {
         // with the app, so a missing marker identifies a fresh installation.
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: installationMarkerKey) {
-            var security = Security()
-            await security.clearAuthToken()
+            _ = await logout()
             defaults.set(true, forKey: installationMarkerKey)
         }
 
@@ -128,12 +127,12 @@ final class AuthVM {
             return
         }
 
-        var security = Security()
         do {
+            let security = Security()
             let user = try await security.getUser(jwt: jwt)
             state = .authenticated(user)
         } catch NetworkError.status(401) {
-            await security.clearAuthToken()
+            _ = await logout()
             state = .notAuthenticated
         } catch {
             state = .restoreError("No se ha podido comprobar tu sesión. Comprueba tu conexión e inténtalo de nuevo.")
@@ -141,8 +140,7 @@ final class AuthVM {
     }
 
     func invalidateSession() async {
-        var security = Security()
-        await security.clearAuthToken()
+        _ = await logout()
         state = .notAuthenticated
     }
 
@@ -183,5 +181,16 @@ final class AuthVM {
 
     func clearError() {
         errorMessage = nil
+    }
+    
+    func logout() async -> Bool {
+        var security = Security()
+        do {
+            try await security.logout()
+            return true
+        } catch {
+            print("Error: \(error)")
+            return false
+        }
     }
 }

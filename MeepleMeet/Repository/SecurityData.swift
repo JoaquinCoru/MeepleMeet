@@ -28,7 +28,7 @@ protocol SecurityData: NetworkInteractor, Sendable {
     func register(name: String, email: String, password: String) async throws
     mutating func validateJWT(jwt: String) async throws
     func getUser(jwt: String) async throws -> AuthenticatedUser
-    mutating func clearAuthToken()
+    mutating func logout() async throws
 }
 
 extension SecurityData {
@@ -64,7 +64,7 @@ extension SecurityData {
                 throw JWTError.invalidSignature
             }
         } catch JWTError.tokenExpired {
-            clearAuthToken()
+            try await logout()
             throw JWTError.tokenExpired
         }
     }
@@ -76,7 +76,10 @@ extension SecurityData {
         )
     }
 
-    mutating func clearAuthToken() {
-        authToken = nil
+    mutating func logout() async throws {
+        guard let authToken,
+              let jwt = String(data: authToken, encoding: .utf8) else { return }
+        try await getStatus(.request(url: .logout, token: jwt), status: 202)
+        self.authToken = nil
     }
 }

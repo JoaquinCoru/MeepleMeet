@@ -90,4 +90,9 @@ extension URL {
     static let register = api
         .appending(path: "auth")
         .appending(path: "register")
+    
+    ///GET api/v1/auth/logout
+    static let logout = api
+        .appending(path: "auth")
+        .appending(path: "logout")
 }
