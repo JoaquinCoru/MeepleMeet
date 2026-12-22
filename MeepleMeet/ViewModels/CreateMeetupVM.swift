@@ -12,7 +12,7 @@ import Observation
 final class CreateMeetupVM {
     var title = ""
     var game = ""
-    var date = Calendar.current.date(byAdding: .day, value: 5, to: .now) ?? .now
+    var date: Date =  .now
     var location = ""
     var capacity = 4
 
